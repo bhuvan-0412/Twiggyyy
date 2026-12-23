@@ -71,32 +71,36 @@ export const evalProfileSchema = z.object({
 export type EvalProfile = z.infer<typeof evalProfileSchema>;
 
 export const searchSchema = z.object({
-  /** Words from a dish or cuisine name. */
-  query: z.string().trim().max(100).optional(),
-  /** Kept separate from query because names mislead: "Biryani Hub 96" sells seafood. */
-  restaurant_name: z.string().trim().max(100).optional(),
-  cuisine: cuisine.optional(),
-  veg_only: z.boolean().default(false),
-  max_price: z.number().positive().optional(),
-  min_rating: z.number().min(0).max(5).optional(),
-  max_eta_minutes: z.number().positive().optional(),
-  min_spice: z.number().int().min(0).max(5).optional(),
-  max_spice: z.number().int().min(0).max(5).optional(),
-  exclude_allergens: allergens.default([]),
+  query: z.string().trim().max(100).optional()
+    .describe('Words from a dish name, such as "paneer biryani". Leave out adjectives; use the other filters for those.'),
+  restaurant_name: z.string().trim().max(100).optional()
+    .describe("Only when the user names a restaurant. Names don't tell you what a restaurant sells."),
+  cuisine: cuisine.optional().describe(`One of: ${CUISINES.join(", ")}.`),
+  veg_only: z.boolean().default(false).describe("The user's saved diet always applies. Use this to narrow it further."),
+  max_price: z.number().positive().optional().describe("Highest price of a single dish, in rupees."),
+  min_rating: z.number().min(0).max(5).optional().describe("Lowest restaurant rating."),
+  max_eta_minutes: z.number().positive().optional().describe("Longest delivery time, in minutes."),
+  min_spice: z.number().int().min(0).max(5).optional().describe("0 is not spicy and 5 is very hot. For spicy food, use 3."),
+  max_spice: z.number().int().min(0).max(5).optional().describe("For mild food, use 1."),
+  exclude_allergens: allergens.default([])
+    .describe(`Allergens to avoid as well as those in the profile: ${ALLERGENS.join(", ")}.`),
   include_closed: z.boolean().default(false),
   sort: z.enum(["rating", "price", "eta"]).default("rating"),
-  limit: z.number().int().min(1).max(20).default(8),
+  limit: z.number().int().min(1).max(20).default(8).describe("Number of restaurants to return."),
 });
 export type SearchInput = z.infer<typeof searchSchema>;
 
 export const addToCartSchema = z.object({
-  dish_id: z.string().min(1).max(20),
+  dish_id: z.string().min(1).max(20).describe('Dish id from search_restaurants or get_menu, such as "D0001".'),
   quantity: z.number().int().min(0).max(MAX_QUANTITY).default(1),
-  /** "add" increases the quantity already in the cart; "set" replaces it, and 0 removes the dish. */
-  mode: z.enum(["add", "set"]).default("add"),
-  /** Empty the cart first if it holds food from another restaurant. */
-  replace_cart: z.boolean().default(false),
+  mode: z.enum(["add", "set"]).default("add")
+    .describe('"add" increases the quantity in the cart. "set" replaces it: use it for "make it two", and with quantity 0 to remove the dish.'),
+  replace_cart: z.boolean().default(false)
+    .describe("Empties the cart first if it holds food from another restaurant. Ask the user before using it."),
 });
 export type AddToCartInput = z.infer<typeof addToCartSchema>;
 
-export const placeOrderSchema = z.object({ confirmation_id: z.string().min(1).max(100) });
+export const placeOrderSchema = z.object({
+  confirmation_id: z.string().min(1).max(100)
+    .describe("The id from preview_order. Send it only after the user has seen that preview and said yes."),
+});
