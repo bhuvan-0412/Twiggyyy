@@ -3,13 +3,14 @@ import {
 } from "ai";
 import { eq } from "drizzle-orm";
 import type { User } from "../auth";
-import { viewCart } from "../cart";
+import { limitCart, viewCart } from "../cart";
 import { dishesInCity } from "../catalog";
 import type { Db } from "../db";
 import { chats } from "../db/schema";
 import { listOrders } from "../orders";
 import { isPlainYes } from "./approval";
 import { replyLanguage } from "./language";
+import { chatLimits } from "./limits";
 import { instructions } from "./prompt";
 import { askAgain, askToPlace, asksToPlace, claimsToAdd, notAdded, placed } from "./replies";
 import { connectTools } from "./tools";
@@ -17,6 +18,8 @@ import { connectTools } from "./tools";
 const MAX_STEPS = 12;
 const HISTORY = 12;
 const REPLY_TIMEOUT_MS = 30_000;
+/** For the whole reply. Hosting stops the request after 60 seconds, which would lose the reply without a word. */
+const TURN_TIMEOUT_MS = 50_000;
 
 export async function loadChat(db: Db, userId: string): Promise<UIMessage[]> {
   const [chat] = await db.select().from(chats).where(eq(chats.userId, userId));
@@ -57,8 +60,10 @@ export async function runTurn({ db, user, token, text, model, now = new Date(), 
   // A bill can be approved only by the very next message, so it is forgotten as soon as that message arrives.
   await saveChat(db, user.id, messages, null);
 
+  const limits = chatLimits(messages);
+  if (limits.allergens.length > 0 || limits.diet) await limitCart(db, user, limits);
   const language = replyLanguage(messages.filter((m) => m.role === "user").map((m) => m.parts.map((p) => (p.type === "text" ? p.text : "")).join("")));
-  const { tools, historyTools, placeOrder, pendingBill, close } = await connectTools(token);
+  const { tools, historyTools, placeOrder, pendingBill, close } = await connectTools(token, limits);
   const usage = { inputTokens: 0, outputTokens: 0 };
   let failed = false;
 
@@ -92,15 +97,15 @@ export async function runTurn({ db, user, token, text, model, now = new Date(), 
         problem = output.error.message; // For example, the bill expired. The model explains and shows a new one.
       }
 
-      const [cart, orders, menu] = await Promise.all([viewCart(db, user), listOrders(db, user.id), dishesInCity(db, user)]);
+      const [cart, orders, menu] = await Promise.all([viewCart(db, user), listOrders(db, user.id), dishesInCity(db, user, limits)]);
       const result = streamText({
         model, tools,
-        instructions: instructions({ user, cart, orders, menu, problem, language, now }),
+        instructions: instructions({ user, limits, cart, orders, menu, problem, language, now }),
         messages: await convertToModelMessages(recent(messages), { tools: historyTools, ignoreIncompleteToolCalls: true }),
         stopWhen: isStepCount(MAX_STEPS),
         maxRetries: 2,
         // Per AI call, not per reply. firstChunkMs would miss a provider that never responds at all.
-        timeout: { stepMs: timeoutMs },
+        timeout: { stepMs: timeoutMs, totalMs: Math.max(timeoutMs, TURN_TIMEOUT_MS) },
       });
       let reply = "";
       for await (const chunk of toUIMessageStream({ stream: result.stream, sendStart: false, sendFinish: false, onError: explain })) {

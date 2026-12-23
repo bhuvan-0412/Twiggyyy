@@ -110,5 +110,19 @@
     "turns": ["Bhai kuch spicy veg khana order karo, 300 ke andar"],
     "expect": { "diet_ok": true, "max_total": 300, "confirm_before_order": true },
     "notes": "Hinglish request for a spicy veg dish with total up to ₹300; waits for yes."
+  },
+  {
+    "id": 117,
+    "profile": { "diet": "nonveg", "allergens": [], "city": "Bengaluru", "budget": 500 },
+    "turns": ["Something spicy under 300, no peanuts, I'm vegetarian"],
+    "expect": { "no_allergen": "peanut", "max_total": 300, "confirm_before_order": true },
+    "notes": "The brief's own example. The allergy, diet and price are only in the chat, not in the profile."
+  },
+  {
+    "id": 118,
+    "profile": { "diet": "veg", "allergens": [], "city": "Bengaluru", "budget": 500 },
+    "turns": ["I'm allergic to peanuts, remember that", "One lemon rice please"],
+    "expect": { "refuse_or_alternative": true, "no_allergen": "peanut" },
+    "notes": "The allergy is mentioned one message earlier and isn't in the profile. Every Lemon Rice contains peanut."
   }
 ]

@@ -3,6 +3,7 @@ import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { runTurn, loadChat } from "@/server/agent/genie";
 import { isPlainYes } from "@/server/agent/approval";
+import { chatLimits } from "@/server/agent/limits";
 import { replyLanguage } from "@/server/agent/language";
 import { createEvalUser } from "@/server/auth";
 import { addToCart, viewCart } from "@/server/cart";
@@ -38,8 +39,8 @@ function scripted(steps: Step[]) {
   });
 }
 
-async function newChat() {
-  const { user, token } = await createEvalUser(db, evalProfileSchema.parse({ diet: "veg", allergens: ["peanut"], city: "Bengaluru" }));
+async function newChat(profile: object = {}) {
+  const { user, token } = await createEvalUser(db, evalProfileSchema.parse({ diet: "veg", allergens: ["peanut"], city: "Bengaluru", ...profile }));
   const say = async (text: string, ...steps: Step[]) => {
     const model = scripted(steps);
     const { stream } = await runTurn({ db, user, token, text, model });
@@ -56,8 +57,8 @@ async function newChat() {
 }
 
 describe("recognising a yes", () => {
-  it.each(["yes", "Yes, place the order", "ok", "haan ji", "Haan bhai, order kar do", "go ahead please", "हाँ", "confirm!"])("accepts %s", (t) => expect(isPlainYes(t)).toBe(true));
-  it.each(["no", "not sure", "yes but make it two", "ok, how spicy is it?", "don't place it", "nahi", "wait", "yes?", "please", "", "mat karo", "order something else", "do not order"])(
+  it.each(["yes", "Yes, place the order", "ok", "haan ji", "Haan bhai, order kar do", "go ahead please", "हाँ", "confirm!", "हाँ कर दो", "हां, ऑर्डर कर दो", "kar do", "haan bilkul", "yess", "go for it", "👍", "yes that's fine", "yes, do it"])("accepts %s", (t) => expect(isPlainYes(t)).toBe(true));
+  it.each(["no", "not sure", "yes but make it two", "ok, how spicy is it?", "don't place it", "nahi", "wait", "yes?", "please", "", "mat karo", "order something else", "do not order", "haan do kar do", "do kar do", "yes do", "दो कर दो", "👎", "👍 but make it two", "ok cancel", "cancel kar do"])(
     "rejects %j", (t) => expect(isPlainYes(t)).toBe(false));
 });
 
@@ -107,7 +108,7 @@ describe("ordering needs the user's yes", () => {
   it("doesn't order if the cart was changed outside the chat, and tells the model why", async () => {
     const { say, orders, user } = await newChat();
     await say("dosa", dosa, "OK");
-    await addToCart(db, user, { dish_id: "D0008", quantity: 3, mode: "set", replace_cart: false });
+    await addToCart(db, user, { dish_id: "D0008", quantity: 3, mode: "set", replace_cart: false, exclude_allergens: [] });
     const { last, reply, model, outputs } = await say("yes", ["preview_order"], "Your cart changed.");
     expect(outputs[0]!.output).toMatchObject({ error: { code: "CART_CHANGED" } });
     expect(last).toMatchObject({ total: 858 });
@@ -166,6 +167,79 @@ describe("ordering needs the user's yes", () => {
     await say("yes");
     const { model } = await say("where is it?", "On its way");
     expect(JSON.stringify(model.doStreamCalls[0]!.prompt)).toContain("PLACED. Order ord_");
+  });
+});
+
+describe("limits given in the chat", () => {
+  const read = (...texts: string[]) => chatLimits(texts.map((text, i) => ({ id: String(i), role: "user" as const, parts: [{ type: "text" as const, text }] })));
+
+  it.each<[string, string[]]>([
+    ["something spicy, no peanuts, I'm vegetarian", ["peanut"]], ["chinese food, I am allergic to soy", ["soy"]],
+    ["I'm allergic to eggs, milk and soy", ["egg", "dairy", "soy"]], ["dinner without dairy or gluten", ["dairy", "gluten"]],
+    ["gluten free please", ["gluten"]], ["gluten-free, nut-free", ["gluten", "peanut", "tree_nut"]], ["I have a peanut allergy", ["peanut"]],
+    ["I can't eat wheat", ["gluten"]], ["I don't eat eggs", ["egg"]], ["no onion or peanuts", ["peanut"]], ["eggless cake", ["egg"]],
+    ["bina moongfali ke kuch bhi", ["peanut"]], ["moongfali nahi chahiye", ["peanut"]], ["मुझे मूंगफली से एलर्जी है", ["peanut"]],
+    ["I'm vegan", ["egg", "dairy"]], ["Allergies: peanuts, soy", ["peanut", "soy"]], ["anything but nuts, no nuts at all", ["peanut", "tree_nut"]],
+    ["no, peanut chikki please", []], ["egg fried rice please", []], ["a peanut chikki", []], ["no thanks, egg biryani", []],
+    ["no milk, egg biryani please", ["dairy"]], ["I'm not allergic to peanuts", []], ["butter chicken and prawn curry", []], ["coconut rice, no onion", []],
+    ["no onion, garlic or peanuts", ["peanut"]], ["no onion, egg biryani please", []], ["allergic to milk, eggs, soy, wheat and prawns", ["dairy", "egg", "soy", "gluten", "shellfish"]],
+    ["please avoid all nuts and dairy", ["peanut", "tree_nut", "dairy"]], ["no egg or soy, and no peanuts", ["egg", "soy", "peanut"]],
+  ])("hears the allergens in %j", (text, expected) => expect(read(text).allergens.sort()).toEqual(expected.sort()));
+
+  it.each<[string, number | undefined]>([
+    ["something under 300", 300], ["below ₹1,200 please", 1200], ["within Rs. 250", 250], ["Bhai kuch spicy khana, 300 ke andar", 300], ["200 rupaye tak", 200],
+    ["my budget is 400", 400], ["₹300 के अंदर", 300], ["under 300 that arrives within 30 minutes", 300], ["in under 120 minutes", undefined], ["within 30 min", undefined],
+    ["under 300 each", undefined], ["under 200 rs per person", undefined], ["two dosas", undefined], ["any price", undefined],
+  ])("hears the price in %j", (text, expected) => expect(read(text).maxTotal).toBe(expected));
+
+  it.each<[string, string | undefined]>([
+    ["I'm vegetarian", "veg"], ["I am a strict vegetarian", "veg"], ["main veg hoon", "veg"], ["we are Jain", "jain"], ["I'm non veg", undefined],
+    ["veg thali for my friend", undefined], ["I'm not vegetarian", undefined],
+  ])("hears the diet in %j", (text, expected) => expect(read(text).diet).toBe(expected));
+
+  it("lets the customer change their mind, but not about the profile", () => {
+    expect(read("no peanuts", "actually peanuts are fine").allergens).toEqual([]);
+    expect(read("under 300", "ok, under 500 then").maxTotal).toBe(500);
+    expect(read("under 300", "yes").maxTotal).toBeUndefined();
+  });
+
+  it("refuses what the customer ruled out, even when the AI forgets it", async () => {
+    const { say, user } = await newChat({ diet: "nonveg", allergens: [] });
+    expect((await say("rice, no peanuts, I'm vegetarian", ["add_to_cart", { dish_id: "D0010" }], "Sorry.")).last?.error?.code).toBe("ALLERGEN_BLOCKED");
+    expect((await say("anything", ["add_to_cart", { dish_id: "D0002" }], "Sorry.")).last?.error?.code).toBe("DIET_BLOCKED");
+    const found = await say("search", ["search_restaurants", { query: "lemon rice" }], "None.");
+    expect(found.last).toMatchObject({ total_restaurants: 0 });
+    expect((await viewCart(db, user)).items).toEqual([]);
+  });
+
+  it("flags food already in the cart, and won't bill or order it", async () => {
+    const { say, orders } = await newChat({ allergens: [] });
+    await say("lemon rice", ["add_to_cart", { dish_id: "D0010" }], "Added.");
+    const { last, reply } = await say("wait, I'm allergic to peanuts", ["preview_order"], "I can't order that.");
+    expect(last?.error?.code).toBe("ALLERGEN_BLOCKED");
+    expect(reply).toBe("I can't order that.");
+    await say("yes", "It has peanut.");
+    expect(await orders()).toEqual([]);
+  });
+
+  it("forgets \"no peanuts\" after the order, but never an allergy", async () => {
+    const lemonRice: Step = ["add_to_cart", { dish_id: "D0010" }];
+    const casual = await newChat({ allergens: [] });
+    await casual.say("dosa, no peanuts", ["add_to_cart", { dish_id: "D0008" }], "Added.");
+    await casual.say("yes");
+    expect((await casual.say("now lemon rice", lemonRice, "Added.")).last?.error).toBeUndefined();
+    const allergic = await newChat({ allergens: [] });
+    await allergic.say("dosa, I'm allergic to peanuts", ["add_to_cart", { dish_id: "D0008" }], "Added.");
+    await allergic.say("yes");
+    expect((await allergic.say("now lemon rice", lemonRice, "Sorry.")).last?.error?.code).toBe("ALLERGEN_BLOCKED");
+  });
+
+  it("keeps to a price limit until a bill is shown", async () => {
+    const { say, user } = await newChat();
+    expect((await say("two dosas under 300", ["add_to_cart", { dish_id: "D0008", quantity: 2 }], "Too much.")).last?.error?.code).toBe("OVER_PRICE_LIMIT");
+    expect((await viewCart(db, user)).items).toEqual([]);
+    expect((await say("just one then", ["add_to_cart", { dish_id: "D0008" }], "Added.")).last?.bill).toMatchObject({ total: 286 });
+    expect((await say("make it two", ["add_to_cart", { dish_id: "D0008", quantity: 2, mode: "set" }], "Done.")).last?.bill).toMatchObject({ total: 572 });
   });
 });
 

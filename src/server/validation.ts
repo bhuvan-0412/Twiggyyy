@@ -70,6 +70,9 @@ export const evalProfileSchema = z.object({
 });
 export type EvalProfile = z.infer<typeof evalProfileSchema>;
 
+const orderDiet = diet.optional()
+  .describe("A stricter diet the user asked for in this conversation. It adds to the saved diet and can't loosen it.");
+
 export const searchSchema = z.object({
   query: z.string().trim().max(100).optional()
     .describe('Words from a dish name, such as "paneer biryani". Leave out adjectives, and meals such as "lunch" or "dinner", which match nothing.'),
@@ -84,6 +87,7 @@ export const searchSchema = z.object({
   max_spice: z.number().int().min(0).max(5).optional().describe("For mild food, use 1."),
   exclude_allergens: allergens.default([])
     .describe(`Allergens to avoid as well as those in the profile: ${ALLERGENS.join(", ")}.`),
+  diet: orderDiet,
   include_closed: z.boolean().default(false),
   sort: z.enum(["rating", "price", "eta"]).default("rating"),
   limit: z.number().int().min(1).max(20).default(8).describe("Number of restaurants to return."),
@@ -97,6 +101,11 @@ export const addToCartSchema = z.object({
     .describe('"add" increases the quantity in the cart. "set" replaces it: use it for "make it two", and with quantity 0 to remove the dish.'),
   replace_cart: z.boolean().default(false)
     .describe("Empties the cart first if it holds food from another restaurant. Ask the user before using it."),
+  exclude_allergens: allergens.default([])
+    .describe(`Allergens the user mentioned that aren't in their profile: ${ALLERGENS.join(", ")}. The server then refuses them for this whole order.`),
+  diet: orderDiet,
+  max_total: z.number().positive().optional()
+    .describe("The most the user wants to pay for the whole order, in rupees. The dish isn't added if the cart would cost more."),
 });
 export type AddToCartInput = z.infer<typeof addToCartSchema>;
 

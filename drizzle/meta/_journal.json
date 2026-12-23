@@ -15,6 +15,13 @@
       "when": 1798045374826,
       "tag": "0001_chats",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798053785247,
+      "tag": "0002_order_limits",
+      "breakpoints": true
     }
   ]
 }

@@ -4,7 +4,8 @@ import type { Db } from "./db";
 import { dishes, restaurants } from "./db/schema";
 import { AppError } from "./errors";
 import { travelMinutes } from "./geo";
-import { findBlock } from "./safety";
+import type { Allergen, Diet } from "./domain";
+import { findBlock, type Eater } from "./safety";
 import type { SearchInput } from "./validation";
 
 type Restaurant = typeof restaurants.$inferSelect;
@@ -32,6 +33,39 @@ function textMatcher(query: string) {
   return (text: string) => words.every((w) => text.toLowerCase().includes(w));
 }
 
+// Words people and AI agents put in a search that describe food without naming it.
+const IGNORED = new Set(`a an the for with of and or some something anything food foods dish dishes meal meals lunch dinner breakfast snack snacks
+  restaurant restaurants please good best nice tasty khana`.split(/\s+/));
+const DESCRIBES: Record<string, (d: Dish) => boolean> = {
+  spicy: (d) => d.spiceLevel >= 3, teekha: (d) => d.spiceLevel >= 3, mild: (d) => d.spiceLevel <= 1,
+  veg: (d) => d.vegType === "veg", vegetarian: (d) => d.vegType === "veg", nonveg: (d) => d.vegType === "nonveg",
+  jain: (d) => d.vegType === "veg" && d.jainFriendly,
+};
+
+/** True if one typing mistake (a wrong, missing, extra or swapped letter) turns one word into the other. */
+function oneTypoApart(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  const [x, y] = [a.slice(i), b.slice(i)];
+  return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
+}
+
+/** Matches dishes against a search. Forgives plurals, one spelling mistake per word, and words that only describe. */
+function dishMatcher(query: string, known: Set<string>) {
+  const words = query.toLowerCase().replace(/\bnon[\s-]?veg(etarian)?\b/g, "nonveg").split(/[^\p{L}\p{N}]+/u).filter((w) => w && !IGNORED.has(w));
+  const tests = words.map((word) => {
+    const describes = Object.hasOwn(DESCRIBES, word) ? DESCRIBES[word] : undefined;
+    if (describes) return (_: string, dish: Dish) => describes(dish);
+    const forms = word.length > 3 ? [word, word.replace(/s$/, ""), word.replace(/ies$/, "y")] : [word];
+    if (word.length >= 5 && ![...known].some((k) => forms.some((f) => k.includes(f)))) {
+      forms.push(...[...known].filter((k) => k.length >= 5 && forms.some((f) => oneTypoApart(f, k))));
+    }
+    return (text: string) => forms.some((f) => text.includes(f));
+  });
+  return (text: string, dish: Dish) => tests.every((test) => test(text.toLowerCase(), dish));
+}
+
 export async function searchRestaurants(db: Db, user: User, input: SearchInput) {
   const where: (SQL | undefined)[] = [
     eq(restaurants.city, user.city),
@@ -47,14 +81,15 @@ export async function searchRestaurants(db: Db, user: User, input: SearchInput) 
     .innerJoin(restaurants, eq(restaurants.id, dishes.restaurantId)).where(and(...where));
 
   // Allergies mentioned in this request count as well as those saved in the profile.
-  const eater = { diet: user.diet, allergens: [...new Set([...user.allergens, ...input.exclude_allergens])] };
-  const matchesFood = textMatcher(input.query ?? "");
+  const eater: Eater = { diet: user.diet, allergens: [...new Set([...user.allergens, ...input.exclude_allergens])], orderDiet: input.diet };
+  const known = new Set(rows.flatMap(({ dish, restaurant }) => `${dish.name} ${restaurant.cuisine}`.toLowerCase().split(/[^\p{L}]+/u)).filter(Boolean));
+  const matchesFood = dishMatcher(input.query ?? "", known);
   const matchesName = textMatcher(input.restaurant_name ?? "");
   const groups = new Map<string, { restaurant: Restaurant; travel: number; dishes: Dish[] }>();
   let hidden = 0;
 
   for (const { dish, restaurant } of rows) {
-    if (!matchesFood(`${dish.name} ${restaurant.cuisine}`) || !matchesName(restaurant.name)) continue;
+    if (!matchesFood(`${dish.name} ${restaurant.cuisine}`, dish) || !matchesName(restaurant.name)) continue;
     const travel = groups.get(restaurant.id)?.travel ?? travelMinutes(restaurant, user);
     if (input.max_eta_minutes !== undefined && dish.prepMinutes + travel > input.max_eta_minutes) continue;
     if (findBlock(eater, dish)) { hidden++; continue; }
@@ -102,7 +137,8 @@ export async function getMenu(db: Db, user: User, restaurantId: string) {
 }
 
 /** Every kind of dish sold in the user's city: those they can order, with the lowest price, and those they can't, with the reason. */
-export async function dishesInCity(db: Db, user: User) {
+export async function dishesInCity(db: Db, user: User, limits: { allergens: Allergen[]; diet?: Diet } = { allergens: [] }) {
+  const eater: Eater = { diet: user.diet, allergens: [...user.allergens, ...limits.allergens], orderDiet: limits.diet };
   const rows = await db.select({ dish: dishes }).from(dishes)
     .innerJoin(restaurants, eq(restaurants.id, dishes.restaurantId))
     .where(and(eq(restaurants.city, user.city), eq(restaurants.isOpen, true))).orderBy(asc(dishes.name));
@@ -110,7 +146,7 @@ export async function dishesInCity(db: Db, user: User) {
   const blocked = new Map<string, string>();
   for (const { dish } of rows) {
     const name = dish.name.replace(/ \(.*$/, ""); // "Masala Dosa (Large)" is a Masala Dosa.
-    const block = findBlock(user, dish);
+    const block = findBlock(eater, dish);
     if (block) blocked.set(name, block.reason);
     else available.set(name, Math.min(dish.price, available.get(name) ?? Infinity));
   }

@@ -2,6 +2,7 @@ import { createUIMessageStreamResponse } from "ai";
 import { z } from "zod";
 import { clearChat, loadChat, runTurn } from "@/server/agent/genie";
 import { genieModel } from "@/server/agent/model";
+import { callerIp, useLimit } from "@/server/rate-limit";
 import { currentToken, readBody, requireUser, respond } from "@/server/http";
 
 export const maxDuration = 60;
@@ -15,6 +16,9 @@ export const GET = (request: Request) => respond(async (db) => ({
 export const POST = (request: Request) => respond(async (db) => {
   const user = await requireUser(db, request);
   const { text } = await readBody(request, messageSchema);
+  await useLimit(db, "chatPerMinute", user.id);
+  // By address as well, so that making new accounts doesn't give anyone more AI use.
+  await useLimit(db, "chatPerDay", callerIp(request));
   const { stream } = await runTurn({ db, user, token: (await currentToken(request))!, text, model: genieModel() });
   return createUIMessageStreamResponse({
     stream,

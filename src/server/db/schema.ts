@@ -69,6 +69,9 @@ export const dishes = pgTable("dishes", {
 export const carts = pgTable("carts", {
   userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
   restaurantId: text("restaurant_id").references(() => restaurants.id),
+  /** Limits the user gave for this order only, on top of their profile. Forgotten when the cart empties. */
+  avoid: text("avoid").array().$type<Allergen[]>().notNull().default([]),
+  orderDiet: text("order_diet").$type<Diet>(),
 });
 
 export const cartItems = pgTable("cart_items", {
@@ -107,6 +110,13 @@ export const confirmations = pgTable("confirmations", {
   expiresAt: at("expires_at").notNull(),
   usedAt: at("used_at"),
 }, (t) => [index("confirmations_user_idx").on(t.userId)]);
+
+/** How often someone has done something limited, per time window. */
+export const rateLimits = pgTable("rate_limits", {
+  key: text("key").notNull(),
+  startsAt: at("starts_at").notNull(),
+  count: integer("count").notNull(),
+}, (t) => [primaryKey({ columns: [t.key, t.startsAt] })]);
 
 /** Each user's conversation with Genie. Kept on the server so the browser can't rewrite it. */
 export const chats = pgTable("chats", {

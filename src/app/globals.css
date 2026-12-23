@@ -46,6 +46,14 @@ small { display: block; font-size: .875rem; font-weight: 400; }
 .chip:has(:focus-visible) { outline: 2px solid var(--leaf); outline-offset: 2px; }
 .chip input { margin: 0; }
 
+.connect { display: grid; gap: .75rem; justify-items: start; border-top: 1px solid var(--line); padding: 1.75rem 0; }
+.connect h2 { font-size: 1.25rem; }
+.copyable { width: 100%; }
+.copyable > div { display: flex; align-items: baseline; gap: .75rem; }
+.copyable h3 { margin: 0; font-size: 1rem; }
+.copyable .link { min-height: 44px; }
+.copyable pre { margin: 0; padding: .75rem; background: var(--panel); border-radius: 6px; font-size: .8125rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
 /* Chat */
 .app { height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 21rem; }
 .top { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .75rem 1.25rem; border-bottom: 1px solid var(--line); }

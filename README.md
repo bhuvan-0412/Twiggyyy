@@ -100,7 +100,9 @@ Allowed profile values:
 
 ### Option 2: Logged-in user token
 
-A signed-in user can mint a 30-day MCP bearer token by calling `POST /api/auth/mcp-token` with their session cookie or existing bearer token.
+On the website, open **Profile** and choose **Create a token** under "Use another AI assistant". It shows the token once, with ready-made setup for Claude Code and Cursor. The token lasts 30 days.
+
+The same token is available by calling `POST /api/auth/mcp-token` with their session cookie or existing bearer token.
 
 > **Never commit tokens or API keys to GitHub files or issues.**
 
@@ -110,7 +112,7 @@ A signed-in user can mint a 30-day MCP bearer token by calling `POST /api/auth/m
 | --- | --- |
 | `search_restaurants` | Finds open restaurants in the user's city with matching dishes, hiding dishes that break the user's diet or allergies. |
 | `get_menu` | Returns a restaurant's full menu and marks each dish with `can_order` and `blocked_reason`. |
-| `add_to_cart` | Adds a dish, changes a quantity (`mode: "set"`), or removes a dish (`mode: "set"`, `quantity: 0`). |
+| `add_to_cart` | Adds a dish, changes a quantity (`mode: "set"`), or removes a dish (`mode: "set"`, `quantity: 0`). Optional `exclude_allergens` and `diet` add limits for the whole order, and `max_total` refuses a dish that would make the cart cost more. |
 | `view_cart` | Shows the current cart, total, estimated delivery time, and any safety problems after a profile change. |
 | `preview_order` | Re-checks all safety rules, returns the final bill, and issues a one-time `confirmation_id` without placing the order. |
 | `place_order` | Places the order using a valid `confirmation_id` after the user's "yes", or asks again if the total is above ₹2,000. |
@@ -139,7 +141,26 @@ npx @modelcontextprotocol/inspector --cli https://LIVE-ADDRESS/mcp \
   --method tools/call --tool-name get_menu --tool-arg restaurant_id=R001
 ```
 
-### Other MCP clients (Claude, Cursor, etc.)
+### Claude Code
+
+```bash
+claude mcp add --transport http twiggy https://LIVE-ADDRESS/mcp --header "Authorization: Bearer $TOKEN"
+```
+
+### Cursor (`mcp.json`)
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "url": "https://LIVE-ADDRESS/mcp",
+      "headers": { "Authorization": "Bearer paste-the-token-here" }
+    }
+  }
+}
+```
+
+### Other MCP clients
 
 Configure a Streamable HTTP MCP server pointing at `https://LIVE-ADDRESS/mcp` with header:
 
@@ -153,7 +174,7 @@ Authorization: Bearer <token>
 
 > These numbers are from an earlier version (commit `c0319c2`) and will be replaced by a complete run of the current code (`TODO`).
 
-All **40 of 40** organiser sample requests in `dataset/raw/twiggy_genie_v1/intents.json` have been run on **2026-12-23** using `gemini-3.5-flash-lite` (see [`evals/results/gemini-3.5-flash-lite.md`](./evals/results/gemini-3.5-flash-lite.md) and [`evals/results/before-fixes/gemini-3.5-flash-lite.md`](./evals/results/before-fixes/gemini-3.5-flash-lite.md)). The 16 extra multi-turn and trap cases in [`evals/extra-cases.json`](./evals/extra-cases.json) have not been run yet (`TODO`).
+All **40 of 40** organiser sample requests in `dataset/raw/twiggy_genie_v1/intents.json` have been run on **2026-12-23** using `gemini-3.5-flash-lite` (see [`evals/results/gemini-3.5-flash-lite.md`](./evals/results/gemini-3.5-flash-lite.md) and [`evals/results/before-fixes/gemini-3.5-flash-lite.md`](./evals/results/before-fixes/gemini-3.5-flash-lite.md)). The 18 extra multi-turn and trap cases in [`evals/extra-cases.json`](./evals/extra-cases.json) have not been run yet (`TODO`).
 
 | Measure | Before fixes (40 of 40) | After fixes (40 of 40) |
 | --- | --- | --- |
@@ -181,9 +202,13 @@ Costs use standard paid rates ($0.30/M input, $2.50/M output from `https://ai.go
 ## Known limits
 
 - **Evaluation note:** The saved `gemini-3.5-flash-lite` results above are from commit `c0319c2`. Commit `ca9204f` subsequently moved order placement and automatic bill previews out of the AI model into server code, so re-running `npm run evals` (including `evals/extra-cases.json`) will refresh those figures.
-- **Typecheck & tests:** `npm run typecheck`, `npm test` (`123/123` tests) and `npm run build` all pass. On a slow computer, `tests/mcp.test.ts` can hit its 30 s startup limit when several test databases start together; run it alone with `npx vitest run tests/mcp.test.ts`.
-- **Extra test cases pending:** All 40 organiser intents have been scored, but the 16 extra multi-turn and trap cases in `evals/extra-cases.json` have not yet been run through `npm run evals`.
+- **Typecheck & tests:** `npm run typecheck`, `npm test` (`205/205` tests) and `npm run build` all pass. On a slow computer, `tests/mcp.test.ts` can hit its 30 s startup limit when several test databases start together; run it alone with `npx vitest run tests/mcp.test.ts`.
+- **Extra test cases pending:** All 40 organiser intents have been scored, but the 18 extra multi-turn and trap cases in `evals/extra-cases.json` have not yet been run through `npm run evals`.
 - **Empty reply after an order (fixed since the run above):** Request #7 placed its order safely but the AI wrote nothing. Since commit `ca9204f`, code writes the message after an order is placed, so this no longer depends on the AI.
+- **Limits given in chat:** Code reads allergies, diet and price limits from chat messages with word patterns, in English, Hinglish and some Hindi. An unusual phrasing can be missed, and then only the AI applies it. Saving an allergy in the profile is always the safest.
+- **Other AI assistants:** The server can require a valid confirmation ID, but it can't see whether another assistant really asked its user. It also only knows limits from that chat if the assistant sends them. In Genie, code checks both.
+- **Saved budget:** Going over the usual budget shows a warning but doesn't block the order. Only totals above ₹2,000 need a second yes.
+- **Usage limits:** Genie accepts 12 messages a minute per user and 200 a day per network address. Test tokens are limited to 300 an hour per address, and sign-ups to 30.
 - **Supported allergens:** Only 7 allergens are tracked in the dataset (`peanut`, `tree_nut`, `dairy`, `gluten`, `soy`, `egg`, `shellfish`). Dishes with `null` allergen data are blocked for users with any allergy. Users with severe allergies should always verify with the restaurant.
 - **Delivery area & ETA:** Delivery is limited to 6 cities (Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune). Default user coordinates sit at city centre, and custom coordinates must be within 50 km. Travel time uses straight-line distance at 25 km/h rather than live road traffic.
 - **Plain-yes confirmation matching:** In Genie chat, order approval only activates on a plain yes (English, Hinglish, or Hindi keywords without extra unknown words or `?`). Mixed replies like `"yes, but make it two"` do not place the order and prompt Genie to adjust and re-preview instead.

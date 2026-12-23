@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ALLERGENS, CITIES, DEFAULT_BUDGET, type Allergen, type City, type Diet } from "@/server/domain";
 import { api } from "./api";
+import { Connect } from "./connect";
 
 const DIET_LABELS: Record<Diet, string> = { veg: "Vegetarian", jain: "Jain", eggetarian: "Eggetarian", nonveg: "Non-vegetarian" };
 const ALLERGEN_LABELS: Record<Allergen, string> = {
@@ -83,6 +84,7 @@ export function ProfileForm({ profile }: { profile?: Profile }) {
         {error && <p className="error" role="alert">{error}</p>}
         <button className="primary" disabled={busy}>{busy ? "Saving…" : profile ? "Save changes" : "Create account"}</button>
       </form>
+      {profile && <Connect />}
       <p className="muted">{profile ? <Link href="/">Back to Genie</Link> : <>Already have an account? <Link href="/login">Log in</Link></>}</p>
     </Shell>
   );

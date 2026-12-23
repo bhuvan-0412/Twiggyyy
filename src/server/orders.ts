@@ -20,7 +20,7 @@ async function checkedCart(db: Db, user: User) {
   const cart = await loadCart(db, user);
   if (!cart) throw new AppError("CART_EMPTY", "The cart is empty.", 409);
   assertCanDeliver(user, cart.restaurant);
-  cart.dishes.forEach((dish) => assertSafe(user, dish));
+  cart.dishes.forEach((dish) => assertSafe(cart.eater, dish));
   return cart;
 }
 

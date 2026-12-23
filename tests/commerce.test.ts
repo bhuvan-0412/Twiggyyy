@@ -6,6 +6,7 @@ import { addToCart, viewCart } from "@/server/cart";
 import { getMenu, searchRestaurants } from "@/server/catalog";
 import { createLocalDb, type Db } from "@/server/db";
 import { cartItems, carts, dishes, restaurants, users } from "@/server/db/schema";
+import { useLimit } from "@/server/rate-limit";
 import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from "@/server/orders";
 import { addToCartSchema, evalProfileSchema, searchSchema, signupSchema } from "@/server/validation";
 
@@ -80,6 +81,29 @@ describe("search and menus", () => {
 
   it("finds dishes by plural and partial names", async () => {
     expect((await search(await makeUser({ city: "Mumbai" }), { query: "chicken biryanis" })).total_restaurants).toBeGreaterThan(0);
+  });
+
+  it.each(["biriyani", "briyani", "biryanis"])("finds biryani from %j", async (query) => {
+    const { restaurants: found } = await search(await makeUser({ city: "Hyderabad" }), { query });
+    expect(found.length).toBeGreaterThan(0);
+    for (const d of found.flatMap((r) => r.matching_dishes)) expect(d.name).toMatch(/biryani/i);
+  });
+
+  it("understands words that describe food", async () => {
+    const user = await makeUser();
+    const dishesFor = async (query: string, city = user) => (await search(city, { query, limit: 20 })).restaurants.flatMap((r) => r.matching_dishes);
+    const spicy = await dishesFor("spicy paneer");
+    expect(spicy.length).toBeGreaterThan(0);
+    for (const d of spicy) { expect(d.name).toMatch(/paneer/i); expect(d.spice_level).toBeGreaterThanOrEqual(3); }
+    for (const q of ["vegetarian dinner", "veg food"]) {
+      const list = await dishesFor(q);
+      expect(list.length).toBeGreaterThan(0);
+      for (const d of list) expect(d.veg_type).toBe("veg");
+    }
+    for (const d of await dishesFor("non-veg")) expect(d.veg_type).toBe("nonveg");
+    expect((await dishesFor("prawn curries", await makeUser({ city: "Mumbai" }))).length).toBeGreaterThan(0);
+    expect(await dishesFor("sushi")).toEqual([]);
+    expect(await dishesFor("pizza")).toEqual([]);
   });
 
   it("says when matches were hidden for safety", async () => {
@@ -188,6 +212,41 @@ describe("cart editing", () => {
     await add(user, "D0008", { quantity: 50 });
     await fails(add(user, "D0008"), "BAD_QUANTITY");
   });
+});
+
+describe("limits for one order", () => {
+  it("keeps refusing an allergen named when the cart was started, until the cart empties", async () => {
+    const user = await makeUser();
+    await add(user, "D0008", { exclude_allergens: ["peanut"], diet: "veg" });
+    await fails(add(user, "D0010"), "ALLERGEN_BLOCKED");
+    await fails(add(user, "D0002"), "DIET_BLOCKED");
+    await add(user, "D0008", { mode: "set", quantity: 0 });
+    expect((await add(user, "D0010")).items).toHaveLength(1);
+  });
+
+  it("can't loosen the saved diet", async () => fails(makeUser({ diet: "veg" }).then((u) => add(u, "D0002", { diet: "nonveg" })), "DIET_BLOCKED"));
+
+  it("won't preview food that a new limit rules out", async () => {
+    const user = await makeUser();
+    await add(user, "D0010");
+    const cart = await add(user, "D0008", { exclude_allergens: ["peanut"] });
+    expect(cart.problems).toMatchObject([{ dish_id: "D0010" }]);
+    await fails(previewOrder(db, user.id), "ALLERGEN_BLOCKED");
+  });
+
+  it("undoes a change that goes over the price limit", async () => {
+    const user = await makeUser();
+    await add(user, "D0008", { max_total: 300 });
+    await fails(add(user, "D0008", { max_total: 300 }), "OVER_PRICE_LIMIT");
+    expect(await viewCart(db, user)).toMatchObject({ total: 286 });
+  });
+});
+
+it("stops one person using too much, then lets them back in", async () => {
+  for (let i = 0; i < 12; i++) await useLimit(db, "chatPerMinute", "a");
+  await fails(useLimit(db, "chatPerMinute", "a"), "TOO_MANY_REQUESTS");
+  await useLimit(db, "chatPerMinute", "b");
+  await useLimit(db, "chatPerMinute", "a", later(61_000));
 });
 
 describe("placing orders", () => {

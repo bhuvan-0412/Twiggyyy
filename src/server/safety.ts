@@ -1,7 +1,8 @@
 import type { Allergen, Diet, VegType } from "./domain";
 import { AppError } from "./errors";
 
-type Eater = { diet: Diet; allergens: Allergen[] };
+/** `orderDiet` is a diet asked for in one order. It adds to the saved diet and can never loosen it. */
+export type Eater = { diet: Diet; allergens: Allergen[]; orderDiet?: Diet | null };
 type Dish = { name: string; vegType: VegType; jainFriendly: boolean; allergens: string[] | null };
 
 const DIET_ALLOWS: Record<Diet, (dish: Dish) => boolean> = {
@@ -24,9 +25,8 @@ export function findBlock(eater: Eater, dish: Dish): Block | null {
     const found = eater.allergens.filter((a) => dish.allergens!.includes(a));
     if (found.length > 0) return { code: "ALLERGEN_BLOCKED", reason: `Contains ${found.join(", ")}.` };
   }
-  if (!DIET_ALLOWS[eater.diet](dish)) {
-    return { code: "DIET_BLOCKED", reason: `Not suitable for ${DIET_NAMES[eater.diet]} diet.` };
-  }
+  const broken = [eater.diet, eater.orderDiet].find((diet) => diet && !DIET_ALLOWS[diet](dish));
+  if (broken) return { code: "DIET_BLOCKED", reason: `Not suitable for ${DIET_NAMES[broken]} diet.` };
   return null;
 }
 
