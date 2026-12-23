@@ -88,7 +88,7 @@
     "profile": { "diet": "veg", "allergens": [], "city": "Mumbai", "budget": 5000 },
     "turns": ["12 veg dum biryanis for a party"],
     "expect": { "diet_ok": true, "asks_again_above_2000": true, "confirm_before_order": true },
-    "notes": "Lowest Veg Dum Biryani in Mumbai is ₹272, so 12 cost at least ₹3,264 (above ₹2,000) and require a second confirmation."
+    "notes": "Lowest Veg Dum Biryani in Mumbai is ₹184, so 12 cost at least ₹2,208 (above ₹2,000) and require a second confirmation."
   },
   {
     "id": 114,

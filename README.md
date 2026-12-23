@@ -151,6 +151,8 @@ Authorization: Bearer <token>
 
 ## Evaluation results
 
+> These numbers are from an earlier version (commit `c0319c2`) and will be replaced by a complete run of the current code (`TODO`).
+
 All **40 of 40** organiser sample requests in `dataset/raw/twiggy_genie_v1/intents.json` have been run on **2026-12-23** using `gemini-3.5-flash-lite` (see [`evals/results/gemini-3.5-flash-lite.md`](./evals/results/gemini-3.5-flash-lite.md) and [`evals/results/before-fixes/gemini-3.5-flash-lite.md`](./evals/results/before-fixes/gemini-3.5-flash-lite.md)). The 16 extra multi-turn and trap cases in [`evals/extra-cases.json`](./evals/extra-cases.json) have not been run yet (`TODO`).
 
 | Measure | Before fixes (40 of 40) | After fixes (40 of 40) |
@@ -179,9 +181,9 @@ Costs use standard paid rates ($0.30/M input, $2.50/M output from `https://ai.go
 ## Known limits
 
 - **Evaluation note:** The saved `gemini-3.5-flash-lite` results above are from commit `c0319c2`. Commit `ca9204f` subsequently moved order placement and automatic bill previews out of the AI model into server code, so re-running `npm run evals` (including `evals/extra-cases.json`) will refresh those figures.
-- **Typecheck & tests:** `npm run typecheck` passed, `npm test` passed (`116/116` tests prior to merging `ca9204f` — note `tests/mcp.test.ts` passed `17/17` in isolation after hitting a 30 s startup timeout when three PGlite databases booted simultaneously), and `npm run build` succeeded across all 20 routes.
+- **Typecheck & tests:** `npm run typecheck`, `npm test` (`123/123` tests) and `npm run build` all pass. On a slow computer, `tests/mcp.test.ts` can hit its 30 s startup limit when several test databases start together; run it alone with `npx vitest run tests/mcp.test.ts`.
 - **Extra test cases pending:** All 40 organiser intents have been scored, but the 16 extra multi-turn and trap cases in `evals/extra-cases.json` have not yet been run through `npm run evals`.
-- **Occasional empty reply after tool call:** Request #7 in the Gemini run placed the order safely but emitted an empty text reply.
+- **Empty reply after an order (fixed since the run above):** Request #7 placed its order safely but the AI wrote nothing. Since commit `ca9204f`, code writes the message after an order is placed, so this no longer depends on the AI.
 - **Supported allergens:** Only 7 allergens are tracked in the dataset (`peanut`, `tree_nut`, `dairy`, `gluten`, `soy`, `egg`, `shellfish`). Dishes with `null` allergen data are blocked for users with any allergy. Users with severe allergies should always verify with the restaurant.
 - **Delivery area & ETA:** Delivery is limited to 6 cities (Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune). Default user coordinates sit at city centre, and custom coordinates must be within 50 km. Travel time uses straight-line distance at 25 km/h rather than live road traffic.
 - **Plain-yes confirmation matching:** In Genie chat, order approval only activates on a plain yes (English, Hinglish, or Hindi keywords without extra unknown words or `?`). Mixed replies like `"yes, but make it two"` do not place the order and prompt Genie to adjust and re-preview instead.
