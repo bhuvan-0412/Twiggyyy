@@ -9,7 +9,9 @@ const SESSION_COOKIE = "twiggy_session";
 /** Runs a handler and turns every failure into a consistent JSON error. */
 export async function respond(handler: (db: Db) => Promise<unknown>, status = 200): Promise<Response> {
   try {
-    return Response.json(await handler(await getDb()), { status, headers: { "Cache-Control": "no-store" } });
+    const result = await handler(await getDb());
+    if (result instanceof Response) return result;
+    return Response.json(result, { status, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof AppError) {
       return Response.json({ error: { code: error.code, message: error.message, ...error.details } }, { status: error.status });
@@ -50,6 +52,12 @@ export async function requireUser(db: Db, request: Request): Promise<User> {
   const user = token ? await userForToken(db, token) : null;
   if (!user) throw new AppError("UNAUTHENTICATED", "Log in, or send a valid bearer token.", 401);
   return user;
+}
+
+/** The logged-in user of a page request, from the session cookie. */
+export async function sessionUser(): Promise<User | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  return token ? userForToken(await getDb(), token) : null;
 }
 
 export async function setSession(token: string) {

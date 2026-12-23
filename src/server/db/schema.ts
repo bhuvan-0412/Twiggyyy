@@ -1,7 +1,8 @@
 import {
-  boolean, check, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid,
+  boolean, check, doublePrecision, index, integer, json, jsonb, pgTable, primaryKey, text, timestamp, uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import type { UIMessage } from "ai";
 import type { Allergen, City, Diet, VegType } from "../domain";
 
 const at = (name: string) => timestamp(name, { withTimezone: true });
@@ -106,3 +107,11 @@ export const confirmations = pgTable("confirmations", {
   expiresAt: at("expires_at").notNull(),
   usedAt: at("used_at"),
 }, (t) => [index("confirmations_user_idx").on(t.userId)]);
+
+/** Each user's conversation with Genie. Kept on the server so the browser can't rewrite it. */
+export const chats = pgTable("chats", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  messages: json("messages").$type<UIMessage[]>().notNull(),
+  /** The confirmation id behind the bill shown in the last reply, waiting for the user's yes. */
+  pendingConfirmation: text("pending_confirmation"),
+});

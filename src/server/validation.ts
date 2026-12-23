@@ -75,7 +75,7 @@ export const searchSchema = z.object({
     .describe('Words from a dish name, such as "paneer biryani". Leave out adjectives; use the other filters for those.'),
   restaurant_name: z.string().trim().max(100).optional()
     .describe("Only when the user names a restaurant. Names don't tell you what a restaurant sells."),
-  cuisine: cuisine.optional().describe(`One of: ${CUISINES.join(", ")}.`),
+  cuisine: cuisine.optional().describe(`Only when the user names a cuisine. Exactly one of: ${CUISINES.join(", ")}.`),
   veg_only: z.boolean().default(false).describe("The user's saved diet always applies. Use this to narrow it further."),
   max_price: z.number().positive().optional().describe("Highest price of a single dish, in rupees."),
   min_rating: z.number().min(0).max(5).optional().describe("Lowest restaurant rating."),
