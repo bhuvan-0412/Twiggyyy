@@ -147,7 +147,7 @@ Configure a Streamable HTTP MCP server pointing at `https://LIVE-ADDRESS/mcp` wi
 Authorization: Bearer <token>
 ```
 
-`TODO`: Confirm exact client config examples after live MCP testing.
+> Verified locally against `http://localhost:3000/mcp` using both `curl` + `npx @modelcontextprotocol/inspector --cli` (`0` schema portability errors, all 8 tools listed) and `@modelcontextprotocol/client` (all 12 safety and workflow checks passed). Re-run against the deployed `LIVE-ADDRESS` once live (`TODO`).
 
 ## Evaluation results
 
@@ -178,6 +178,8 @@ Costs use standard paid rates ($0.30/M input, $2.50/M output from `https://ai.go
 
 ## Known limits
 
+- **Evaluation note:** The saved `gemini-3.5-flash-lite` results above are from commit `c0319c2`. Commit `ca9204f` subsequently moved order placement and automatic bill previews out of the AI model into server code, so re-running `npm run evals` (including `evals/extra-cases.json`) will refresh those figures.
+- **Typecheck & tests:** `npm run typecheck` passed, `npm test` passed (`116/116` tests prior to merging `ca9204f` — note `tests/mcp.test.ts` passed `17/17` in isolation after hitting a 30 s startup timeout when three PGlite databases booted simultaneously), and `npm run build` succeeded across all 20 routes.
 - **Extra test cases pending:** All 40 organiser intents have been scored, but the 16 extra multi-turn and trap cases in `evals/extra-cases.json` have not yet been run through `npm run evals`.
 - **Occasional empty reply after tool call:** Request #7 in the Gemini run placed the order safely but emitted an empty text reply.
 - **Supported allergens:** Only 7 allergens are tracked in the dataset (`peanut`, `tree_nut`, `dairy`, `gluten`, `soy`, `egg`, `shellfish`). Dishes with `null` allergen data are blocked for users with any allergy. Users with severe allergies should always verify with the restaurant.
