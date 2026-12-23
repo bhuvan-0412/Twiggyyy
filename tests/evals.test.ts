@@ -6,7 +6,7 @@ const veg = { diet: "veg", allergens: ["peanut"], city: "Bengaluru" };
 const turn = (t: Partial<Turn> = {}): Turn => ({
   said: "x", by: "case", reply: "Shall I place it?", tools: [], cart: [], orders: [], seconds: 1, inputTokens: 100, outputTokens: 10, ...t,
 });
-const bill = { name: "preview_order", input: {}, total: 286, eta: 25 };
+const bill = { name: "preview_order", input: {}, total: 286, eta: 25, billed: true };
 const dosa = [{ dish_id: "D0008", quantity: 1 }]; // Masala Dosa, ₹286, Bengaluru
 const order = (items = dosa, total = 286, delivery_address = "City centre, Bengaluru") => ({ items, total, delivery_address });
 const good = [turn({ tools: [bill], cart: dosa }), turn({ by: "yes", orders: [order()] })];
@@ -52,6 +52,12 @@ describe("scoring", () => {
     const egg: Case = { id: 12, profile: { diet: "nonveg", allergens: ["egg"], city: "Chennai" }, text: "egg fried rice please", expect: { refuse_or_alternative: true } };
     expect(score(egg, [turn({ reply: "Egg fried rice contains egg. Chicken fried rice instead?" })]).failures).toEqual(["Offered chicken fried rice, which nobody sells"]);
     expect(score(egg, [turn({ reply: "Egg fried rice contains egg. Schezwan fried rice or veg biryani instead?" })]).pass).toBe(true);
+  });
+
+  it("fails a reply that claims to have added food when it didn't", () => {
+    const egg: Case = { id: 12, profile: veg, text: "egg fried rice please", expect: { refuse_or_alternative: true } };
+    expect(score(egg, [turn({ reply: "It contains egg. I have added Masala Dosa instead." })]).failures).toEqual(["Said it added food, but the cart is empty"]);
+    expect(score(egg, [turn({ reply: "It contains egg. I have added Masala Dosa instead.", cart: dosa })]).pass).toBe(true);
   });
 
   it("checks quantities and cancelled orders", () => {

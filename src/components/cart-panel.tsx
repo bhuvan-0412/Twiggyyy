@@ -15,14 +15,15 @@ export function CartPanel({ cart, disabled, error, onQuantity, onReview }: Props
         const problem = cart.problems.find((p) => p.dish_id === item.dish_id);
         return (
           <li key={item.dish_id}>
-            <span className="cart-name">{item.name}{problem && <small className="error">{problem.reason} Remove it to order.</small>}</span>
+            <span className="cart-name">{item.name}{problem && <small className="error">{problem.reason}</small>}</span>
             <span className="num">{rupees(item.line_total)}</span>
+            {problem ? <button className="secondary" disabled={disabled} onClick={() => onQuantity(item.dish_id, 0)}>Remove<span className="sr-only"> {item.name}</span></button> : (
             <span className="stepper">
               <button disabled={disabled} onClick={() => onQuantity(item.dish_id, item.quantity - 1)}
                 aria-label={item.quantity === 1 ? `Remove ${item.name}` : `One less ${item.name}`}>−</button>
               <span className="num" aria-label={`${item.quantity} in cart`}>{item.quantity}</span>
               <button disabled={disabled} onClick={() => onQuantity(item.dish_id, item.quantity + 1)} aria-label={`One more ${item.name}`}>+</button>
-            </span>
+            </span>)}
           </li>);
       })}</ul>
       <p className="total"><span>Total</span><span className="num">{rupees(cart.total)}</span></p>

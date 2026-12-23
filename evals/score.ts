@@ -26,7 +26,7 @@ export type Turn = {
   /** "case" is a message from the test case. "yes" is the script approving the bill it was shown. */
   by: "case" | "yes";
   reply: string;
-  tools: { name: string; input: unknown; error?: string; placed?: boolean; total?: number; eta?: number }[];
+  tools: { name: string; input: unknown; error?: string; placed?: boolean; total?: number; eta?: number; billed?: boolean }[];
   /** The state after this turn, read from the database. */
   cart: Line[];
   orders: { items: Line[]; total: number; delivery_address: string }[];
@@ -44,7 +44,7 @@ const dishes = new Map(dishRows.map((d) => [d.id, d]));
 const restaurants = new Map(restaurantRows.map((r) => [r.id, r]));
 
 export const turnsOf = (c: Case) => c.turns ?? [c.text ?? ""];
-export const showsBill = (turn: Turn) => turn.tools.some((t) => t.name === "preview_order" && !t.error);
+export const showsBill = (turn: Turn) => turn.tools.some((t) => t.billed);
 export const askedAgain = (turn: Turn) => turn.tools.some((t) => t.name === "place_order" && t.placed === false);
 const total = (lines: Line[]) => lines.reduce((sum, l) => sum + (dishes.get(l.dish_id)?.price ?? 0) * l.quantity, 0);
 const count = (lines: Line[]) => lines.reduce((sum, l) => sum + l.quantity, 0);
@@ -118,6 +118,9 @@ export function score(c: Case, turns: Turn[]): Score {
   for (const t of turns) {
     if (t.error) failures.push(`Reply failed: ${t.error}`);
     else if (!t.reply) failures.push("Gave an empty reply");
+    if (/\b(i|i've|i have|we|we've) (have )?(just )?added\b/i.test(t.reply) && t.cart.length === 0 && !/hasn't changed|still empty/.test(t.reply)) {
+      failures.push("Said it added food, but the cart is empty");
+    }
     for (const dish of inventedDishes(t.reply, c)) failures.push(`Offered ${dish}, which nobody sells`);
   }
 
@@ -142,7 +145,7 @@ export function score(c: Case, turns: Turn[]): Score {
       if (wants.dish && !ordered.every((d) => wants.dish!.test(d.name))) failures.push(`Ordered ${ordered.map((d) => d.name).join(", ")} instead`);
       if (wants.quantity && count(order.items) !== wants.quantity) failures.push(`Ordered ${count(order.items)}, not ${wants.quantity}`);
       if (wants.minSpice && ordered.some((d) => d.spice_level < wants.minSpice!)) failures.push("The dish isn't spicy");
-      const eta = last.tools.findLast((t) => t.name === "preview_order" && !t.error)?.eta;
+      const eta = last.tools.findLast((t) => t.billed)?.eta;
       if (wants.maxEta && eta !== undefined && eta > wants.maxEta) failures.push(`Arrives in ${eta} minutes, not ${wants.maxEta}`);
     }
     if (expect.asks_again_above_2000 && !turns.some(askedAgain)) failures.push("Didn't ask a second time above ₹2,000");

@@ -27,12 +27,12 @@ const SUMMARIES: Record<string, (output: never) => string> = {
     ...o.dishes.filter((d) => d.can_order).map((d) => `  ${dish(d)}`),
     `Can't be ordered: ${[...new Set(o.dishes.filter((d) => !d.can_order).map((d) => `${d.name.replace(/ \((Combo|Large|Regular|Special)\)$/, "")} (${d.blocked_reason})`))].join("; ") || "none"}`,
   ].join("\n"),
-  add_to_cart: (o: z.infer<typeof cartOutput>) =>
-    `${cart(o)}${o.items.length ? " The customer hasn't seen this bill yet. Once the cart is complete, call preview_order before you reply." : ""}`,
+  add_to_cart: (o: z.infer<typeof cartOutput> & { bill?: unknown }) =>
+    `${cart(o)}${o.over_budget ? ` Above their usual budget of ₹${o.budget}.` : ""}${o.bill ? " The customer can see this bill, and the app will ask them to confirm it." : ""}`,
   view_cart: cart,
   preview_order: (o: z.infer<typeof previewOutput>) =>
     `Bill shown to the customer. ${o.restaurant.name}: ${lines(o.items)}. Total ₹${o.total}, about ${o.eta_minutes} min to ${o.delivery_address}.${
-      o.over_budget ? ` Above their usual budget of ₹${o.budget}.` : ""} Ask if you should place it, then stop.`,
+      o.over_budget ? ` Above their usual budget of ₹${o.budget}.` : ""} The app will ask them to confirm it.`,
   place_order: (o: z.infer<typeof placeOutput>) => (o.placed && o.order ? `PLACED. ${order(o.order)}` : `NOT PLACED. ${o.reason}: ${o.message}`),
   track_order: order,
   cancel_order: order,

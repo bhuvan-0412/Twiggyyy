@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import type { Allergen, Diet } from "@/server/domain";
 import { api, rupees, type Cart, type Order } from "./api";
 import { CartPanel } from "./cart-panel";
-import { BillCard, OrderCard, SecondConfirmCard } from "./order-cards";
+import { BillCard, OrderCard, SecondConfirmCard, type Bill as BillOutput } from "./order-cards";
 
 type Props = { name: string; diet: Diet; allergens: Allergen[]; city: string; initialMessages: UIMessage[]; initialCart: Cart };
 type Output = Record<string, unknown> & { error?: { message: string } };
@@ -37,6 +37,10 @@ export function Genie({ name, diet, allergens, city, initialMessages, initialCar
   const finishedTools = messages.reduce((n, m) => n + m.parts.filter((p) => isToolUIPart(p) && p.state === "output-available").length, 0);
   useEffect(refreshCart, [finishedTools, refreshCart]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages, status]);
+
+  // Between steps there is nothing new to show, so say that Genie is still working.
+  const lastPart = messages.at(-1)?.parts.at(-1);
+  const waiting = busy && !(messages.at(-1)?.role === "assistant" && lastPart?.type === "text");
 
   const send = (text: string) => {
     if (!text.trim() || busy) return;
@@ -82,7 +86,7 @@ export function Genie({ name, diet, allergens, city, initialMessages, initialCar
           {messages.map((m, i) => (
             <Message key={m.id} message={m} cart={cart} active={i === messages.length - 1 && !busy} onYes={() => send("Yes, place the order")} onChange={() => composer.current?.focus()} />
           ))}
-          {status === "submitted" && <p className="muted" role="status">Genie is thinking…</p>}
+          {waiting && <p className="muted" role="status">Genie is thinking…</p>}
           {error && <p className="error" role="alert">{friendly(error)}</p>}
           <div ref={end} />
         </div>
@@ -101,9 +105,9 @@ export function Genie({ name, diet, allergens, city, initialMessages, initialCar
 }
 
 /** False once the cart has been edited, when the bill on screen can no longer be approved. */
-const sameItems = (bill: unknown, cart: Cart["items"]) => {
+const sameItems = (bill: Cart["items"], cart: Cart["items"]) => {
   const key = (items: Cart["items"]) => items.map((i) => `${i.dish_id}x${i.quantity}`).join();
-  return key(bill as Cart["items"]) === key(cart);
+  return key(bill) === key(cart);
 };
 
 /** Our API sends errors as JSON; anything else gets a plain message. */
@@ -128,14 +132,15 @@ function Message({ message, cart, active, onYes, onChange }: MessageProps) {
   const outputs = message.parts.flatMap((p) => (isToolUIPart(p) && p.state === "output-available" && !(p.output as Output).error
     ? [{ tool: getToolName(p), output: p.output as Output }] : []));
   // Only the newest card matters: an earlier bill in the same reply is already out of date.
-  const card = outputs.findLast((o) => ["preview_order", "place_order", "track_order", "cancel_order"].includes(o.tool));
+  const card = outputs.findLast((o) => ["add_to_cart", "preview_order", "place_order", "track_order", "cancel_order"].includes(o.tool));
+  const bill = (card?.tool === "preview_order" ? card.output : card?.tool === "add_to_cart" ? card.output.bill : undefined) as BillOutput | undefined;
   return (
     <article className="reply">
       {message.parts.map((part, i) => {
         if (part.type === "text") return part.text.trim() ? <p key={i} className="text">{part.text}</p> : null;
         return isToolUIPart(part) ? <Tool key={i} part={part} /> : null;
       })}
-      {card?.tool === "preview_order" && <BillCard bill={card.output as never} active={active && sameItems(card.output.items, cart.items)} onYes={onYes} onChange={onChange} />}
+      {bill && <BillCard bill={bill} active={active && cart.problems.length === 0 && sameItems(bill.items, cart.items)} onYes={onYes} onChange={onChange} />}
       {card?.tool === "place_order" && (card.output.placed
         ? <OrderCard initial={card.output.order as Order} />
         : <SecondConfirmCard total={card.output.total as number} active={active} onYes={onYes} onChange={onChange} />)}

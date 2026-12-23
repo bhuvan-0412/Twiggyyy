@@ -11,6 +11,8 @@ const DIET_ALLOWS: Record<Diet, (dish: Dish) => boolean> = {
   nonveg: () => true,
 };
 
+const DIET_NAMES: Record<Diet, string> = { veg: "a vegetarian", jain: "a Jain", eggetarian: "an eggetarian", nonveg: "a non-vegetarian" };
+
 export type Block = { code: "ALLERGEN_BLOCKED" | "DIET_BLOCKED"; reason: string };
 
 /** The only place that decides whether a user may have a dish. Returns null when it is allowed. */
@@ -23,7 +25,7 @@ export function findBlock(eater: Eater, dish: Dish): Block | null {
     if (found.length > 0) return { code: "ALLERGEN_BLOCKED", reason: `Contains ${found.join(", ")}.` };
   }
   if (!DIET_ALLOWS[eater.diet](dish)) {
-    return { code: "DIET_BLOCKED", reason: `Not suitable for the user's ${eater.diet} diet.` };
+    return { code: "DIET_BLOCKED", reason: `Not suitable for ${DIET_NAMES[eater.diet]} diet.` };
   }
   return null;
 }
