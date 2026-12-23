@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { rupees, type Order } from "./api";
 
-type Bill = {
+export type Bill = {
   restaurant: { name: string }; items: Order["items"]; total: number; delivery_address: string; eta_minutes: number;
   over_budget: boolean; budget: number;
 };

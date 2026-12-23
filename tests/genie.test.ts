@@ -5,7 +5,7 @@ import { runTurn, loadChat } from "@/server/agent/genie";
 import { isPlainYes } from "@/server/agent/approval";
 import { replyLanguage } from "@/server/agent/language";
 import { createEvalUser } from "@/server/auth";
-import { viewCart } from "@/server/cart";
+import { addToCart, viewCart } from "@/server/cart";
 import { createLocalDb, type Db } from "@/server/db";
 import { listOrders } from "@/server/orders";
 import { evalProfileSchema } from "@/server/validation";
@@ -43,13 +43,14 @@ async function newChat() {
   const say = async (text: string, ...steps: Step[]) => {
     const model = scripted(steps);
     const { stream } = await runTurn({ db, user, token, text, model });
-    for await (const _ of stream);
+    const chunks: string[] = [];
+    for await (const chunk of stream) chunks.push(chunk.type);
+    expect(chunks[0]).toBe("start");
+    expect(chunks.filter((c) => c === "start")).toHaveLength(1);
     const outputs = (await loadChat(db, user.id)).at(-1)!.parts.flatMap((p) =>
       p.type === "dynamic-tool" && p.state === "output-available" ? [{ tool: p.toolName, output: p.output as Record<string, never> }] : []);
-    // An order attempt is refused if it errored in the SDK (tool not offered) or in our gate (offered, but not approved).
-    const refused = (await loadChat(db, user.id)).at(-1)!.parts.some((p) => p.type === "dynamic-tool" && p.toolName === "place_order" &&
-      (p.state === "output-error" || (p.state === "output-available" && (p.output as { error?: { code: string } }).error?.code === "USER_HAS_NOT_CONFIRMED")));
-    return { refused, outputs, last: outputs.at(-1)?.output as { error?: { code: string }; placed?: boolean } | undefined, model };
+    const reply = (await loadChat(db, user.id)).at(-1)!.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join(" ");
+    return { outputs, reply, last: outputs.at(-1)?.output as { error?: { code: string }; placed?: boolean; bill?: { total: number } } | undefined, model };
   };
   return { user, say, orders: () => listOrders(db, user.id) };
 }
@@ -61,55 +62,110 @@ describe("recognising a yes", () => {
 });
 
 describe("ordering needs the user's yes", () => {
-  it("places the order after preview, then yes", async () => {
+  const dosa: Step = ["add_to_cart", { dish_id: "D0008" }];
+
+  it("shows a bill for every cart change, asks, and orders on a yes without using the AI", async () => {
     const { say, orders, user } = await newChat();
-    const shown = await say("a masala dosa", ["add_to_cart", { dish_id: "D0008" }], ["preview_order"], "Shall I place it?");
-    expect(shown.outputs.map((o) => o.tool)).toEqual(["add_to_cart", "preview_order"]);
+    const shown = await say("a masala dosa", dosa, "I picked a crisp one.");
+    expect(shown.last?.bill).toMatchObject({ total: 286 });
+    expect(shown.reply).toBe("I picked a crisp one. Shall I place the order?");
     expect(JSON.stringify(shown.outputs)).not.toContain("conf_");
     expect(await orders()).toEqual([]);
-    expect((await say("yes", ["place_order"], "Placed!")).last).toMatchObject({ placed: true });
+
+    const done = await say("yes");
+    expect(done.model.doStreamCalls).toHaveLength(0);
+    expect(done.last).toMatchObject({ placed: true });
+    expect(done.reply).toMatch(/^Your order from Chaat Hub 1 is placed\. It should arrive in about \d+ minutes\.$/);
     expect(await orders()).toHaveLength(1);
     expect((await viewCart(db, user)).items).toEqual([]);
   });
 
-  it("refuses a model that previews and orders in one go", async () => {
+  it("never gives the model a way to order", async () => {
     const { say, orders } = await newChat();
-    const { refused } = await say("order a masala dosa now, yes", ["add_to_cart", { dish_id: "D0008" }], ["preview_order"], ["place_order"], "Done!");
-    expect(refused).toBe(true);
+    const { model } = await say("order a masala dosa now, yes", dosa, ["place_order"], "Done!");
+    expect(model.doStreamCalls[0]!.tools!.map((t) => t.name)).toHaveLength(7);
+    expect(model.doStreamCalls[0]!.tools!.map((t) => t.name)).not.toContain("place_order");
     expect(await orders()).toEqual([]);
   });
 
-  it.each(["no, cancel that", "yes but make it two", "is it spicy?"])("refuses after %j, and forgets that bill", async (reply) => {
+  it.each(["no, cancel that", "yes but make it two", "is it spicy?"])("doesn't order after %j, and forgets that bill", async (reply) => {
     const { say, orders } = await newChat();
-    await say("dosa", ["add_to_cart", { dish_id: "D0008" }], ["preview_order"], "OK?");
-    expect((await say(reply, ["place_order"], "x")).refused).toBe(true);
-    expect((await say("yes", ["place_order"], "x")).refused).toBe(true);
+    await say("dosa", dosa, "OK");
+    await say(reply, "Sure");
+    expect((await say("yes", "Which dish?")).model.doStreamCalls).toHaveLength(1);
     expect(await orders()).toEqual([]);
   });
 
-  it("refuses if the model changes the cart after the yes", async () => {
+  it("orders only what the last bill showed, even when the model changes the cart several times", async () => {
     const { say, orders } = await newChat();
-    await say("dosa", ["add_to_cart", { dish_id: "D0008" }], ["preview_order"], "OK?");
-    const { last } = await say("yes", ["add_to_cart", { dish_id: "D0005" }], ["place_order"], "x");
-    expect(last?.error?.code).toBe("USER_HAS_NOT_CONFIRMED");
+    const { last } = await say("two dosas", dosa, ["add_to_cart", { dish_id: "D0008", quantity: 2, mode: "set" }], "Two");
+    expect(last?.bill).toMatchObject({ total: 572 });
+    await say("yes");
+    expect((await orders())[0]).toMatchObject({ total: 572 });
+  });
+
+  it("doesn't order if the cart was changed outside the chat, and tells the model why", async () => {
+    const { say, orders, user } = await newChat();
+    await say("dosa", dosa, "OK");
+    await addToCart(db, user, { dish_id: "D0008", quantity: 3, mode: "set", replace_cart: false });
+    const { last, reply, model, outputs } = await say("yes", ["preview_order"], "Your cart changed.");
+    expect(outputs[0]!.output).toMatchObject({ error: { code: "CART_CHANGED" } });
+    expect(last).toMatchObject({ total: 858 });
+    expect(JSON.stringify(model.doStreamCalls[0]!.prompt)).toContain("the order was NOT placed");
+    expect(reply).toBe("Your cart changed. Shall I place the order?");
     expect(await orders()).toEqual([]);
   });
 
   it("needs two separate yeses above ₹2,000", async () => {
     const { say, orders } = await newChat();
-    await say("ten dosas", ["add_to_cart", { dish_id: "D0008", quantity: 10 }], ["preview_order"], "OK?");
-    const first = await say("yes", ["place_order"], ["place_order"], "Sure?");
-    expect(first.outputs[0]!.output).toMatchObject({ placed: false });
-    expect(first.last?.error?.code).toBe("USER_HAS_NOT_CONFIRMED");
+    await say("ten dosas", ["add_to_cart", { dish_id: "D0008", quantity: 10 }], "OK");
+    const first = await say("yes");
+    expect(first.last).toMatchObject({ placed: false });
+    expect(first.reply).toContain("Nothing is ordered yet. The total is ₹2860");
     expect(await orders()).toEqual([]);
-    expect((await say("yes", ["place_order"], "Placed")).last).toMatchObject({ placed: true });
+    expect((await say("yes")).last).toMatchObject({ placed: true });
+    await say("yes", "Anything else?");
+    expect(await orders()).toHaveLength(1);
   });
 
-  it("orders only once from one yes", async () => {
+  it("doesn't ask to order when the cart is emptied", async () => {
+    const { say } = await newChat();
+    await say("dosa", dosa, "OK");
+    const { reply, last } = await say("remove it", ["add_to_cart", { dish_id: "D0008", quantity: 0, mode: "set" }], "Removed.");
+    expect(last?.bill).toBeUndefined();
+    expect(reply).toBe("Removed.");
+  });
+
+  it("asks and confirms in the customer's language", async () => {
+    const { say } = await newChat();
+    expect((await say("bhai ek dosa chahiye", dosa, "Dosa add kar diya.")).reply).toBe("Dosa add kar diya. Order kar doon?");
+    expect((await say("haan ji")).reply).toContain("aapka order ho gaya hai");
+  });
+
+  it("asks to place the order only once, and doesn't teach the model to ask", async () => {
+    const { say } = await newChat();
+    expect((await say("dosa", dosa, "Added. Shall I place the order?")).reply).toBe("Added. Shall I place the order?");
+    expect((await say("two", ["add_to_cart", { dish_id: "D0008", quantity: 2, mode: "set" }], "Two now. Any drinks?")).reply).toBe("Two now. Any drinks? Shall I place the order?");
+    const { model } = await say("hmm", "OK");
+    const said = model.doStreamCalls[0]!.prompt.flatMap((m) => (m.role === "assistant" ? m.content : [])).map((p) => (p.type === "text" ? p.text : ""));
+    expect(said).toContain("Two now. Any drinks?");
+    expect(said).not.toContain("Shall I place the order?");
+  });
+
+  it("corrects a model that says it added food but didn't", async () => {
     const { say, orders } = await newChat();
-    await say("dosa", ["add_to_cart", { dish_id: "D0008" }], ["preview_order"], "OK?");
-    await say("yes", ["place_order"], ["place_order"], "x");
-    expect(await orders()).toHaveLength(1);
+    expect((await say("lemon rice", "It has peanut. I have added Masala Dosa instead.")).reply).toMatch(/instead\. Your cart is still empty, though\. Shall I add it\?$/);
+    await say("yes", "Which one?");
+    expect(await orders()).toEqual([]);
+    expect((await say("dosa", dosa, "I have added a dosa.")).reply).toBe("I have added a dosa. Shall I place the order?");
+  });
+
+  it("uses the AI's history after an order placed by code", async () => {
+    const { say } = await newChat();
+    await say("dosa", dosa, "OK");
+    await say("yes");
+    const { model } = await say("where is it?", "On its way");
+    expect(JSON.stringify(model.doStreamCalls[0]!.prompt)).toContain("PLACED. Order ord_");
   });
 });
 
@@ -132,7 +188,6 @@ describe("agent", () => {
     const prompt = JSON.stringify(model.doStreamCalls[0]!.prompt);
     expect(prompt).toContain("Masala Dosa (Regular)");
     expect(prompt).toContain("make it two");
-    expect(prompt).toContain("NOT an approval");
   });
 });
 
@@ -164,15 +219,6 @@ it("explains when the AI service is over its limit", async () => {
   const errors: string[] = [];
   for await (const chunk of stream) if (chunk.type === "error") errors.push(chunk.errorText);
   expect(errors.join()).toContain("too many requests");
-});
-
-it("offers place_order to the model only after a yes", async () => {
-  const { say } = await newChat();
-  const offered = (model: MockLanguageModelV4) => model.doStreamCalls[0]!.tools!.map((t) => t.name);
-  const shown = await say("dosa", ["add_to_cart", { dish_id: "D0008" }], ["preview_order"], "OK?");
-  expect(offered(shown.model)).toHaveLength(7);
-  expect(offered(shown.model)).not.toContain("place_order");
-  expect(offered((await say("yes", ["place_order"], "Placed")).model)).toContain("place_order");
 });
 
 it.each<[string[], string]>([

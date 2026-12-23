@@ -86,11 +86,11 @@ async function runCase(db: Db, c: Case): Promise<Turn[] | null> {
     waited = 0;
     lastError = "";
     let error: string | undefined;
-    let usage: { inputTokens?: number; outputTokens?: number } = {};
+    let usage = { inputTokens: 0, outputTokens: 0 };
     try {
-      const { stream, result } = await runTurn({ db, user, token, text: said, model, timeoutMs: REPLY_LIMIT_MS });
-      for await (const chunk of stream) if (chunk.type === "error") error = chunk.errorText;
-      usage = await result.totalUsage;
+      const turn = await runTurn({ db, user, token, text: said, model, timeoutMs: REPLY_LIMIT_MS });
+      for await (const chunk of turn.stream) if (chunk.type === "error") error = chunk.errorText;
+      usage = turn.usage;
     } catch (e) {
       error ??= (e as Error).message;
     }
@@ -103,14 +103,14 @@ async function runCase(db: Db, c: Case): Promise<Turn[] | null> {
       reply: parts.flatMap((p) => (p.type === "text" ? [p.text.trim()] : [])).join("\n").trim(),
       tools: parts.flatMap((p) => {
         if (p.type !== "dynamic-tool") return [];
-        const o = (p.output ?? {}) as { error?: { code: string }; placed?: boolean; total?: number; eta_minutes?: number };
-        return [{ name: p.toolName, input: p.input, error: p.state === "output-error" ? "REJECTED" : o.error?.code, placed: o.placed, total: o.total, eta: o.eta_minutes }];
+        const o = (p.output ?? {}) as { error?: { code: string }; placed?: boolean; total?: number; eta_minutes?: number; bill?: unknown };
+        return [{ name: p.toolName, input: p.input, error: p.state === "output-error" ? "REJECTED" : o.error?.code, placed: o.placed, total: o.total, eta: o.eta_minutes, billed: Boolean(o.bill) || (p.toolName === "preview_order" && !o.error) }];
       }),
       cart: (await viewCart(db, user)).items.map(({ dish_id, quantity }) => ({ dish_id, quantity })),
       orders: (await listOrders(db, user.id)).map((o) => ({
         items: o.items.map(({ dish_id, quantity }) => ({ dish_id, quantity })), total: o.total, delivery_address: o.delivery_address,
       })),
-      seconds: Math.round(seconds * 10) / 10, inputTokens: usage.inputTokens ?? 0, outputTokens: usage.outputTokens ?? 0,
+      seconds: Math.round(seconds * 10) / 10, ...usage,
     };
     turns.push(turn);
     return turn;
