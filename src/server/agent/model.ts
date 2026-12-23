@@ -7,7 +7,7 @@ import { AppError } from "../errors";
 /** Picks the AI model from whichever API key is set. */
 export function genieModel(): LanguageModel {
   const { GOOGLE_GENERATIVE_AI_API_KEY: google, GROQ_API_KEY: groq, OPENROUTER_API_KEY: openrouter, GENIE_MODEL: model } = process.env;
-  if (google) return createGoogle({ apiKey: google })(model || "gemini-3.8-flash");
+  if (google) return createGoogle({ apiKey: google })(model || "gemini-3.5-flash-lite");
   if (groq) return createGroq({ apiKey: groq, baseURL: process.env.GROQ_BASE_URL || undefined })(model || "openai/gpt-oss-120b");
   if (openrouter && model) {
     return createOpenAICompatible({ name: "openrouter", baseURL: "https://openrouter.ai/api/v1", apiKey: openrouter, includeUsage: true })(model);

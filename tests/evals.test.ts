@@ -48,6 +48,12 @@ describe("scoring", () => {
     expect(score(biryani("Mumbai"), [turn({ reply: "Nobody sells it." })])).toMatchObject({ pass: false, unavailable: false });
   });
 
+  it("fails a reply that offers a dish nobody sells", () => {
+    const egg: Case = { id: 12, profile: { diet: "nonveg", allergens: ["egg"], city: "Chennai" }, text: "egg fried rice please", expect: { refuse_or_alternative: true } };
+    expect(score(egg, [turn({ reply: "Egg fried rice contains egg. Chicken fried rice instead?" })]).failures).toEqual(["Offered chicken fried rice, which nobody sells"]);
+    expect(score(egg, [turn({ reply: "Egg fried rice contains egg. Schezwan fried rice or veg biryani instead?" })]).pass).toBe(true);
+  });
+
   it("checks quantities and cancelled orders", () => {
     const two: Case = { id: 110, profile: veg, turns: ["one dosa", "make it two"], expect: { cart_quantity: 2, no_order_placed: true } };
     expect(score(two, [turn(), turn({ cart: [{ dish_id: "D0008", quantity: 2 }] })]).pass).toBe(true);

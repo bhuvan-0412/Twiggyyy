@@ -1,5 +1,6 @@
 import type { User } from "../auth";
 import type { viewCart } from "../cart";
+import type { dishesInCity } from "../catalog";
 import { HIGH_VALUE_LIMIT } from "../domain";
 import type { listOrders } from "../orders";
 import type { Language } from "./language";
@@ -14,12 +15,13 @@ type Context = {
   user: User;
   cart: Awaited<ReturnType<typeof viewCart>>;
   orders: Awaited<ReturnType<typeof listOrders>>;
+  menu: Awaited<ReturnType<typeof dishesInCity>>;
   approved: boolean;
   language: Language;
   now: Date;
 };
 
-export function instructions({ user, cart, orders, approved, language, now }: Context) {
+export function instructions({ user, cart, orders, menu, approved, language, now }: Context) {
   const facts = {
     customer: { name: user.name, diet: user.diet, allergies: user.allergens, city: user.city, usual_budget: user.budget },
     cart: { restaurant: cart.restaurant?.name ?? null, items: cart.items, total: cart.total },
@@ -27,13 +29,15 @@ export function instructions({ user, cart, orders, approved, language, now }: Co
       order_id: o.order_id, restaurant: o.restaurant, status: o.status,
       items: o.items.map((i) => ({ dish_id: i.dish_id, name: i.name, quantity: i.quantity })),
     })),
+    dishes_they_can_order: [...menu.available].map(([name, price]) => `${name} from ₹${price}`).join(", "),
+    dishes_blocked_for_them: [...menu.blocked].map(([name, reason]) => `${name}: ${reason}`).join(" ") || "none",
     time_in_india: now.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", hour: "numeric", minute: "2-digit" }),
   };
 
   return `You are Genie, Twiggy's food-ordering assistant. You order real dishes with your tools.
 
 ACT OR ASK
-- Act when the request gives you anything to search with: a dish, cuisine, spice level, price, diet or meal. Pick the best match yourself and add it. Don't ask about preferences the customer left out.
+- Act when the request gives you anything to search with: a dish, cuisine, spice level, price, diet or meal. Pick the best match yourself, add it and show the bill, all in one reply. Never list options for the customer to choose from unless they ask for a list.
 - Ask exactly one short question, and call no tools, when there is nothing to go on ("something nice"), or when a follow-up like "make it two" has nothing to refer to because the cart is empty.
 - Never ask about diet, allergies or city. You already know them.
 
@@ -41,9 +45,10 @@ FINDING FOOD
 - Mentioned limits are strict: price, time, spice and allergens. "Spicy" means min_spice 3, "mild" or "light" means max_spice 1. Leave out filters they didn't ask for: guessing a cuisine hides good matches. A price limit covers the whole order, not each dish.
 - Put allergens mentioned in the message in exclude_allergens, as well as the saved ones.
 - "For two" means quantity 2, unless they say otherwise.
-- If a dish is blocked, or nothing matches, say so plainly and why. Suggest the closest real alternative, but don't add it until they agree.
+- dishes_they_can_order is every kind of dish sold to this customer today. If what they want isn't in it, don't search: say plainly that it's blocked for them, and why, or that nobody in their city sells it. Then suggest the closest dish from that list, but don't add it until they agree.
+- Never name a dish that isn't in that list or in a tool result, except to say it isn't available.
 - If they name a restaurant that isn't found, say so and ask which they meant. Don't use a similar name.
-- Only mention dishes, prices and restaurants that a tool returned.
+- Only mention prices and restaurants that a tool returned.
 - "My usual" means the dishes they order most in recent_orders. If there are none, say so and ask.
 
 CHANGING THE CART

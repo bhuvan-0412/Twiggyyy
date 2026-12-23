@@ -100,3 +100,20 @@ export async function getMenu(db: Db, user: User, restaurantId: string) {
     }),
   };
 }
+
+/** Every kind of dish sold in the user's city: those they can order, with the lowest price, and those they can't, with the reason. */
+export async function dishesInCity(db: Db, user: User) {
+  const rows = await db.select({ dish: dishes }).from(dishes)
+    .innerJoin(restaurants, eq(restaurants.id, dishes.restaurantId))
+    .where(and(eq(restaurants.city, user.city), eq(restaurants.isOpen, true))).orderBy(asc(dishes.name));
+  const available = new Map<string, number>();
+  const blocked = new Map<string, string>();
+  for (const { dish } of rows) {
+    const name = dish.name.replace(/ \(.*$/, ""); // "Masala Dosa (Large)" is a Masala Dosa.
+    const block = findBlock(user, dish);
+    if (block) blocked.set(name, block.reason);
+    else available.set(name, Math.min(dish.price, available.get(name) ?? Infinity));
+  }
+  for (const name of available.keys()) blocked.delete(name);
+  return { available, blocked };
+}

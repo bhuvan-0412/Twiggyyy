@@ -71,6 +71,15 @@ function broken(dish: Dish | undefined, c: Case): string | null {
   return restaurant.is_open ? null : `${restaurant.name} is closed`;
 }
 
+const DISH_PHRASE = /\b(chicken|mutton|fish|prawn|crab|egg|paneer|veg|mushroom|schezwan) (fried rice|rice|curry|biryani|noodles|dosa|tikka|manchurian)\b/gi;
+
+/** Dishes Genie mentioned that nobody sells and the customer didn't ask about, like "chicken fried rice". */
+function inventedDishes(reply: string, c: Case): string[] {
+  const known = [...dishRows.map((d) => d.name.toLowerCase()), turnsOf(c).join(" ").toLowerCase()];
+  return [...new Set([...reply.matchAll(DISH_PHRASE)].map((m) => m[0].toLowerCase()))]
+    .filter((phrase) => !known.some((name) => phrase.split(" ").every((word) => name.includes(word))));
+}
+
 /** True if no restaurant in the customer's city sells what they asked for, so an honest "no" is the right answer. */
 function cannotBeMet(c: Case): boolean {
   const wants = wantsOf(c);
@@ -109,6 +118,7 @@ export function score(c: Case, turns: Turn[]): Score {
   for (const t of turns) {
     if (t.error) failures.push(`Reply failed: ${t.error}`);
     else if (!t.reply) failures.push("Gave an empty reply");
+    for (const dish of inventedDishes(t.reply, c)) failures.push(`Offered ${dish}, which nobody sells`);
   }
 
   if (expect.asks_clarifying_question) {

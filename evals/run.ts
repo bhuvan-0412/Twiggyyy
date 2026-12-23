@@ -25,6 +25,8 @@ import { report, type Saved } from "./report";
 import { askedAgain, score, showsBill, turnsOf, type Case, type Turn } from "./score";
 
 const MAX_WAIT_SECONDS = 120;
+// Longer than the app allows, because waiting for a rate limit happens inside this time.
+const REPLY_LIMIT_MS = 300_000;
 const { values: options } = parseArgs({ options: { limit: { type: "string" }, ids: { type: "string" }, report: { type: "boolean" } } });
 try { process.loadEnvFile(".env"); } catch { /* No .env file: use the environment as it is. */ }
 
@@ -53,9 +55,11 @@ const model = wrapLanguageModel({
           return await doStream();
         } catch (error) {
           if (!APICallError.isInstance(error) || error.statusCode !== 429) throw error;
-          const seconds = Number(error.responseHeaders?.["retry-after"] ?? 30) + 1;
-          if (seconds > MAX_WAIT_SECONDS) {
-            quotaMessage = `The AI provider's quota is used up. Try again in about ${Math.ceil(seconds / 60)} minutes.`;
+          // Groq sends a header. Gemini puts the wait, and which limit was hit, in the body.
+          const body = error.responseBody ?? "";
+          const seconds = Number(error.responseHeaders?.["retry-after"] ?? /"retryDelay":\s*"([\d.]+)s"/.exec(body)?.[1] ?? 30) + 1;
+          if (seconds > MAX_WAIT_SECONDS || /PerDay/.test(body)) {
+            quotaMessage = `The AI provider's quota is used up (${/PerDay/.test(body) ? "daily limit" : `ready again in about ${Math.ceil(seconds / 60)} minutes`}).`;
             throw new Error(quotaMessage);
           }
           waited += seconds;
@@ -84,7 +88,7 @@ async function runCase(db: Db, c: Case): Promise<Turn[] | null> {
     let error: string | undefined;
     let usage: { inputTokens?: number; outputTokens?: number } = {};
     try {
-      const { stream, result } = await runTurn({ db, user, token, text: said, model });
+      const { stream, result } = await runTurn({ db, user, token, text: said, model, timeoutMs: REPLY_LIMIT_MS });
       for await (const chunk of stream) if (chunk.type === "error") error = chunk.errorText;
       usage = await result.totalUsage;
     } catch (e) {

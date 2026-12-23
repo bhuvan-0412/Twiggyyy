@@ -180,3 +180,24 @@ it.each<[string[], string]>([
   [["Bhai kuch meetha mangwa do 250 ke andar"], "hinglish"], [["mujhe dosa chahiye", "yes"], "hinglish"], [["haan bhai, order kar do"], "hinglish"],
   [["kuch meetha do", "add a dosa too"], "english"], [["मुझे डोसा चाहिए"], "hindi"],
 ])("replies to %j in %s", (messages, language) => expect(replyLanguage(messages)).toBe(language));
+
+it("gives up with a message when the AI service doesn't answer", async () => {
+  const { user, token } = await createEvalUser(db, evalProfileSchema.parse({ diet: "veg", allergens: [], city: "Bengaluru" }));
+  const model = new MockLanguageModelV4({ doStream: ({ abortSignal }) => new Promise((_, reject) => {
+    abortSignal?.addEventListener("abort", () => reject(abortSignal.reason));
+  }) });
+  const { stream } = await runTurn({ db, user, token, text: "dosa", model, timeoutMs: 50 });
+  const errors: string[] = [];
+  for await (const chunk of stream) if (chunk.type === "error") errors.push(chunk.errorText);
+  expect(errors.join()).toContain("taking too long");
+});
+
+it("tells the model which dishes this customer can and can't order", async () => {
+  const { say } = await newChat(); // Vegetarian, peanut allergy, Bengaluru
+  const { model } = await say("hi", "Hello");
+  const system = JSON.stringify(model.doStreamCalls[0]!.prompt.find((m) => m.role === "system"));
+  const [can, blocked] = [/dishes_they_can_order(.*?)dishes_blocked_for_them/, /dishes_blocked_for_them(.*?)time_in_india/].map((r) => r.exec(system)![1]!);
+  expect(can).toMatch(/Masala Dosa from ₹\d+/);
+  expect(can).not.toMatch(/Lemon Rice|Chettinad Chicken|Biryani/);
+  expect(blocked).toMatch(/Lemon Rice: Contains peanut\./);
+});
