@@ -27,7 +27,8 @@ const SUMMARIES: Record<string, (output: never) => string> = {
     ...o.dishes.filter((d) => d.can_order).map((d) => `  ${dish(d)}`),
     `Can't be ordered: ${[...new Set(o.dishes.filter((d) => !d.can_order).map((d) => `${d.name.replace(/ \((Combo|Large|Regular|Special)\)$/, "")} (${d.blocked_reason})`))].join("; ") || "none"}`,
   ].join("\n"),
-  add_to_cart: cart,
+  add_to_cart: (o: z.infer<typeof cartOutput>) =>
+    `${cart(o)}${o.items.length ? " The customer hasn't seen this bill yet. Once the cart is complete, call preview_order before you reply." : ""}`,
   view_cart: cart,
   preview_order: (o: z.infer<typeof previewOutput>) =>
     `Bill shown to the customer. ${o.restaurant.name}: ${lines(o.items)}. Total ₹${o.total}, about ${o.eta_minutes} min to ${o.delivery_address}.${

@@ -72,7 +72,7 @@ export type EvalProfile = z.infer<typeof evalProfileSchema>;
 
 export const searchSchema = z.object({
   query: z.string().trim().max(100).optional()
-    .describe('Words from a dish name, such as "paneer biryani". Leave out adjectives; use the other filters for those.'),
+    .describe('Words from a dish name, such as "paneer biryani". Leave out adjectives, and meals such as "lunch" or "dinner", which match nothing.'),
   restaurant_name: z.string().trim().max(100).optional()
     .describe("Only when the user names a restaurant. Names don't tell you what a restaurant sells."),
   cuisine: cuisine.optional().describe(`Only when the user names a cuisine. Exactly one of: ${CUISINES.join(", ")}.`),

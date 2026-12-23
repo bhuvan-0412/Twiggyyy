@@ -8,6 +8,7 @@ import type { Db } from "../db";
 import { chats } from "../db/schema";
 import { listOrders } from "../orders";
 import { isPlainYes } from "./approval";
+import { replyLanguage } from "./language";
 import { instructions } from "./prompt";
 import { connectTools, type OrderGate } from "./tools";
 
@@ -51,13 +52,14 @@ export async function runTurn({ db, user, token, text, model, now = new Date() }
   // A bill can be approved only by the very next message, so it is forgotten as soon as that message arrives.
   await saveChat(db, user.id, messages, null);
 
+  const language = replyLanguage(messages.filter((m) => m.role === "user").map((m) => m.parts.map((p) => (p.type === "text" ? p.text : "")).join("")));
   const gate: OrderGate = { approved, pending: null };
   const [cart, orders, { tools, close }] = await Promise.all([
     viewCart(db, user), listOrders(db, user.id), connectTools(token, gate),
   ]);
   const result = streamText({
     model, tools,
-    instructions: instructions({ user, cart, orders, approved: approved !== null, text, now }),
+    instructions: instructions({ user, cart, orders, approved: approved !== null, language, now }),
     messages: await convertToModelMessages(recent(messages), { tools, ignoreIncompleteToolCalls: true }),
     // The model can't even see place_order until the customer approves a bill. The gate still checks if it tries.
     activeTools: Object.keys(tools).filter((name) => name !== "place_order" || approved !== null),

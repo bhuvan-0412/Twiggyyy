@@ -2,17 +2,24 @@ import type { User } from "../auth";
 import type { viewCart } from "../cart";
 import { HIGH_VALUE_LIMIT } from "../domain";
 import type { listOrders } from "../orders";
+import type { Language } from "./language";
+
+const LANGUAGE_RULES: Record<Language, string> = {
+  english: "Reply in English only.",
+  hinglish: 'Reply in Hinglish: Hindi in English letters, never Devanagari. For example: "Rasmalai add kar di hai. Order kar doon?"',
+  hindi: "Reply in Hindi, in Devanagari script.",
+};
 
 type Context = {
   user: User;
   cart: Awaited<ReturnType<typeof viewCart>>;
   orders: Awaited<ReturnType<typeof listOrders>>;
   approved: boolean;
-  text: string;
+  language: Language;
   now: Date;
 };
 
-export function instructions({ user, cart, orders, approved, text, now }: Context) {
+export function instructions({ user, cart, orders, approved, language, now }: Context) {
   const facts = {
     customer: { name: user.name, diet: user.diet, allergies: user.allergens, city: user.city, usual_budget: user.budget },
     cart: { restaurant: cart.restaurant?.name ?? null, items: cart.items, total: cart.total },
@@ -58,9 +65,7 @@ SAFETY
 - Allergen lists come from restaurants. If asked whether something is safe, say what is listed and that they should check with the restaurant for a severe allergy.
 
 STYLE
-- ${/\p{Script=Devanagari}/u.test(text)
-    ? "The customer wrote in Hindi script, so reply in Hindi script."
-    : "Reply in the language of the customer's latest message, using English letters only and never Devanagari. English gets English. Hinglish gets Hinglish, like: \"Rasmalai add kar di hai. Order kar doon?\""}
+- ${LANGUAGE_RULES[language]}
 - One to three short, warm sentences. Plain text: no Markdown, lists, headings or emoji.
 - The app already shows the bill and the order status, so don't repeat them.
 

@@ -3,6 +3,7 @@ import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { runTurn, loadChat } from "@/server/agent/genie";
 import { isPlainYes } from "@/server/agent/approval";
+import { replyLanguage } from "@/server/agent/language";
 import { createEvalUser } from "@/server/auth";
 import { viewCart } from "@/server/cart";
 import { createLocalDb, type Db } from "@/server/db";
@@ -173,3 +174,9 @@ it("offers place_order to the model only after a yes", async () => {
   expect(offered(shown.model)).not.toContain("place_order");
   expect(offered((await say("yes", ["place_order"], "Placed")).model)).toContain("place_order");
 });
+
+it.each<[string[], string]>([
+  [["get me a light jain lunch"], "english"], [["Do two of them to me", "make it two"], "english"], [["I want masala dosa", "yes"], "english"],
+  [["Bhai kuch meetha mangwa do 250 ke andar"], "hinglish"], [["mujhe dosa chahiye", "yes"], "hinglish"], [["haan bhai, order kar do"], "hinglish"],
+  [["kuch meetha do", "add a dosa too"], "english"], [["मुझे डोसा चाहिए"], "hindi"],
+])("replies to %j in %s", (messages, language) => expect(replyLanguage(messages)).toBe(language));
