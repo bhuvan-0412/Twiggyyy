@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.data/
+next-env.d.ts
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+dataset/*.zip
+
+# Personal notes and briefs, not part of the project
+*.pdf
