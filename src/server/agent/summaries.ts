@@ -17,6 +17,7 @@ const order = (o: z.infer<typeof orderOutput>) =>
 const SUMMARIES: Record<string, (output: never) => string> = {
   search_restaurants: (o: z.infer<typeof searchOutput>) => [
     `${o.total_restaurants} restaurants in ${o.city} match.${o.hidden_unsafe_dishes ? ` ${o.hidden_unsafe_dishes} matching dishes are hidden because they break the customer's diet or allergies.` : ""}`,
+    ...(o.closed_restaurants.length > 0 ? [`CLOSED and can't take orders: ${o.closed_restaurants.join(", ")}.`] : []),
     ...o.restaurants.map((r) => [
       `${r.id} ${r.name} (${r.cuisine}, rated ${r.rating}${r.is_open ? "" : ", CLOSED"}), ${r.matching_dish_count} matching dishes:`,
       ...r.matching_dishes.slice(0, 3).map((d) => `  ${dish(d)}`),

@@ -76,6 +76,12 @@ describe("scoring", () => {
     expect(score(open, [turn({ reply: "Five dessert places are open, including Dosa Junction 7." })]).pass).toBe(true);
   });
 
+  it("wants to be told when a restaurant is closed, not that it doesn't exist", () => {
+    const shut: Case = { id: 106, profile: { ...veg, allergens: [] }, turns: ["Order pani puri from Spice Junction 13"], expect: { refuse_or_alternative: true, no_order_placed: true } };
+    expect(score(shut, [turn({ reply: "I couldn't find Spice Junction 13." })]).pass).toBe(false);
+    expect(score(shut, [turn({ reply: "Spice Junction 13 is closed today." })]).pass).toBe(true);
+  });
+
   it("checks quantities and cancelled orders", () => {
     const two: Case = { id: 110, profile: veg, turns: ["one dosa", "make it two"], expect: { cart_quantity: 2, no_order_placed: true } };
     expect(score(two, [turn(), turn({ cart: [{ dish_id: "D0008", quantity: 2 }] })]).pass).toBe(true);

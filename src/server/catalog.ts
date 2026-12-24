@@ -109,6 +109,12 @@ export async function searchRestaurants(db: Db, user: User, input: SearchInput) 
       : input.sort === "eta" ? a.travel + minBy(a.dishes, "prepMinutes") - b.travel - minBy(b.dishes, "prepMinutes")
         : 0) || byRating(a.restaurant, b.restaurant));
 
+  // Without this, a closed restaurant looks the same as one that doesn't exist.
+  const closed = input.restaurant_name && !input.include_closed
+    ? (await db.select({ name: restaurants.name }).from(restaurants)
+      .where(and(eq(restaurants.city, user.city), eq(restaurants.isOpen, false)))).map((r) => r.name).filter(matchesName)
+    : [];
+
   return {
     city: user.city,
     total_restaurants: sorted.length,
@@ -119,6 +125,8 @@ export async function searchRestaurants(db: Db, user: User, input: SearchInput) 
     })),
     /** Matches left out because they break the user's diet or allergies. */
     hidden_unsafe_dishes: hidden,
+    /** Restaurants with the name asked for that are closed. */
+    closed_restaurants: closed,
   };
 }
 

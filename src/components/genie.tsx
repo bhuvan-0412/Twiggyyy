@@ -2,18 +2,27 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, isToolUIPart, getToolName, type UIMessage } from "ai";
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { Allergen, Diet } from "@/server/domain";
 import { api, rupees, type Cart, type Order } from "./api";
+import { AppHeader } from "./app-header";
 import { CartPanel } from "./cart-panel";
+import { HomeScreen, type MenuDish } from "./home";
+import { Icon } from "./icons";
+import type { suggestionsFor } from "./suggestions";
+import { speak, stopSpeaking, useVoice, type VoiceLanguage } from "./voice";
 import { BillCard, OrderCard, SecondConfirmCard, type Bill as BillOutput } from "./order-cards";
 
-type Props = { name: string; diet: Diet; allergens: Allergen[]; city: string; initialMessages: UIMessage[]; initialCart: Cart };
+type Props = { name: string; diet: Diet; allergens: Allergen[]; city: string; initialMessages: UIMessage[]; initialCart: Cart; suggestions: ReturnType<typeof suggestionsFor>; menu: MenuDish[] };
 type Output = Record<string, unknown> & { error?: { message: string } };
 
-const DIET_NAMES: Record<Diet, string> = { veg: "vegetarian", jain: "Jain", eggetarian: "eggetarian", nonveg: "" };
-const SUGGESTIONS = ["Something spicy under ₹300, within 40 minutes", "A light lunch", "Bhai, kuch meetha mangwa do"];
+const SAFE_NAMES: Record<Diet, string> = { veg: "Vegetarian", jain: "Jain-friendly", eggetarian: "Eggetarian", nonveg: "Open now" };
+
+/** What we checked for this customer, in a few words. */
+function safetyLine(diet: Diet, allergens: Allergen[]) {
+  const checks = [...(diet === "nonveg" ? [] : [SAFE_NAMES[diet]]), ...allergens.map((a) => `no ${a.replaceAll("_", " ")}`)];
+  return checks.join(", ") || "From restaurants open now";
+}
 
 // The server keeps the conversation, so only the new message is sent.
 const transport = new DefaultChatTransport({
@@ -23,29 +32,46 @@ const transport = new DefaultChatTransport({
   }),
 });
 
-export function Genie({ name, diet, allergens, city, initialMessages, initialCart }: Props) {
+export function Genie({ name, diet, allergens, city, initialMessages, initialCart, suggestions, menu }: Props) {
   const { messages, sendMessage, setMessages, status, error } = useChat({ messages: initialMessages, transport });
   const [cart, setCart] = useState(initialCart);
   const [cartError, setCartError] = useState("");
   const [input, setInput] = useState("");
-  const composer = useRef<HTMLTextAreaElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
+  const cartSheet = useRef<HTMLDialogElement>(null);
+  const [atHome, setAtHome] = useState(initialMessages.length === 0);
   const busy = status === "submitted" || status === "streaming";
 
   const refreshCart = useCallback(() => { api<Cart>("/api/cart").then(setCart).catch(() => {}); }, []);
   // Every finished tool call may have changed the cart.
   const finishedTools = messages.reduce((n, m) => n + m.parts.filter((p) => isToolUIPart(p) && p.state === "output-available").length, 0);
   useEffect(refreshCart, [finishedTools, refreshCart]);
-  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages, status]);
+  useEffect(() => { if (!atHome) end.current?.scrollIntoView({ block: "end" }); }, [messages, status, atHome]);
 
   // Between steps there is nothing new to show, so say that Genie is still working.
   const lastPart = messages.at(-1)?.parts.at(-1);
   const waiting = busy && !(messages.at(-1)?.role === "assistant" && lastPart?.type === "text");
 
+  // A spoken message gets a spoken reply. A typed one stays silent.
+  const [language, setLanguage] = useState<VoiceLanguage>("en-IN");
+  const readAloud = useRef(false);
+  const voice = useVoice({ onHeard: setInput, onDone: (text) => { send(text); readAloud.current = true; } });
+  useEffect(() => {
+    if (busy || !readAloud.current) return;
+    readAloud.current = false;
+    const reply = messages.at(-1);
+    if (reply?.role === "assistant") speak(spokenReply(reply));
+  }, [busy, messages]);
+
   const send = (text: string) => {
     if (!text.trim() || busy) return;
+    readAloud.current = false;
+    stopSpeaking();
     void sendMessage({ text: text.trim() });
     setInput("");
+    setAtHome(false);
+    cartSheet.current?.close();
   };
   const submit = (event: FormEvent) => { event.preventDefault(); send(input); };
   const changeQuantity = async (dish_id: string, quantity: number) => {
@@ -53,55 +79,91 @@ export function Genie({ name, diet, allergens, city, initialMessages, initialCar
     try { setCart(await api<Cart>("/api/cart", "POST", { dish_id, quantity, mode: "set" })); }
     catch (e) { setCartError((e as Error).message); }
   };
-  const startAgain = async () => { try { await api("/api/chat", "DELETE"); setMessages([]); } catch (e) { setCartError((e as Error).message); } };
-  const logOut = async () => { await api("/api/auth/logout", "POST").catch(() => {}); window.location.assign("/login"); };
+  const startAgain = async () => { stopSpeaking(); try { await api("/api/chat", "DELETE"); setMessages([]); setAtHome(true); } catch (e) { setCartError((e as Error).message); } };
 
   const panel = <CartPanel cart={cart} disabled={busy} error={cartError} onQuantity={changeQuantity} onReview={() => send("Show me the bill")} />;
   const count = cart.items.reduce((n, i) => n + i.quantity, 0);
+  const safety = safetyLine(diet, allergens);
+  const cartButton = (
+    <button className="round cart-button" onClick={() => cartSheet.current?.showModal()} aria-label={count === 0 ? "Cart, empty" : `Cart, ${count} ${count === 1 ? "item" : "items"}, ${rupees(cart.total)}`}>
+      <Icon name="cart" />{count > 0 && <span className="num">{count}</span>}
+    </button>
+  );
+
+  const composer = (
+    <form className="composer" onSubmit={submit}>
+      <div className="ask">
+        <label className="sr-only" htmlFor="message">Message Genie</label>
+        <textarea id="message" ref={field} rows={1} maxLength={1000} value={input} placeholder="Type what you'd like"
+          onChange={(e) => { voice.cancel(); setInput(e.target.value); }}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(input); } }} />
+        {voice.supported && (
+          <button type="button" className="round mic" aria-pressed={voice.listening} disabled={busy}
+            aria-label={voice.listening ? "Stop listening" : "Speak your message"} onClick={() => (voice.listening ? voice.stop() : voice.start(language))}>
+            <Icon name={voice.listening ? "stop" : "mic"} size={22} />
+          </button>
+        )}
+        <button className="round send" aria-label="Send" disabled={busy || voice.listening || !input.trim()}><Icon name="send" size={22} /></button>
+      </div>
+      {voice.supported && (
+        <div className="voice">
+          <span role="status">{voice.listening ? "Listening…" : voice.problem || "Speak to hear the reply"}</span>
+          <label><span className="sr-only">Voice language</span><select value={language} disabled={voice.listening} onChange={(e) => setLanguage(e.target.value as VoiceLanguage)}>
+            <option value="en-IN">English or Hinglish</option><option value="hi-IN">हिन्दी</option>
+          </select></label>
+        </div>
+      )}
+    </form>
+  );
 
   return (
-    <div className="app">
-      <header className="top">
-        <h1 className="brand">Twiggy Genie</h1>
-        <nav>
-          {messages.length > 0 && <button className="link" disabled={busy} onClick={startAgain}>New chat</button>}
-          <Link href="/profile">Profile</Link>
-          <button className="link" onClick={logOut}>Log out</button>
-        </nav>
-      </header>
+    <div className="app" data-view={atHome ? "home" : "chat"}>
+      <AppHeader city={city} onHome={() => setAtHome(true)}>{cartButton}</AppHeader>
 
-      <details className="cart-mobile"><summary>Cart<span className="num">{count === 0 ? "Empty" : `${count} · ${rupees(cart.total)}`}</span></summary>{panel}</details>
-
-      <main className="chat">
-        <div className="messages" role="log" aria-label="Conversation">
-          {messages.length === 0 && (
-            <div className="welcome">
-              <h2>What would you like to eat, {name.split(" ")[0]}?</h2>
-              <p className="muted">Delivering in {city}. Genie only picks food that fits your {diet === "nonveg" ? "" : `${DIET_NAMES[diet]} diet`}
-                {diet !== "nonveg" && allergens.length > 0 ? " and " : ""}{allergens.length > 0 ? `${allergens.join(", ").replaceAll("_", " ")} allergy` : ""}
-                {diet === "nonveg" && allergens.length === 0 ? "request" : ""}.</p>
-              <div className="suggestions">{SUGGESTIONS.map((s) => <button key={s} className="secondary" onClick={() => send(s)}>{s}</button>)}</div>
-            </div>
-          )}
-          {messages.map((m, i) => (
-            <Message key={m.id} message={m} cart={cart} active={i === messages.length - 1 && !busy} onYes={() => send("Yes, place the order")} onChange={() => composer.current?.focus()} />
-          ))}
-          {waiting && <p className="muted" role="status">Genie is thinking…</p>}
-          {error && <p className="error" role="alert">{friendly(error)}</p>}
-          <div ref={end} />
-        </div>
-        <form className="composer" onSubmit={submit}>
-          <label className="sr-only" htmlFor="message">Message Genie</label>
-          <textarea id="message" ref={composer} rows={1} maxLength={1000} value={input} placeholder="Paneer biryani for two"
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(input); } }} />
-          <button className="primary" disabled={busy || !input.trim()}>Send</button>
-        </form>
+      <main className="panel main">
+        {atHome ? (
+          <HomeScreen name={name} safety={safety} menu={menu} suggestions={suggestions} disabled={busy} onAsk={send}
+            onContinue={messages.length > 0 ? () => setAtHome(false) : undefined}>{composer}</HomeScreen>
+        ) : <>
+          <header className="chat-header">
+            <button className="round" aria-label="Back to the start screen" onClick={() => setAtHome(true)}><Icon name="back" /></button>
+            <h1>Genie</h1>
+            <button className="link" disabled={busy} onClick={startAgain}>New chat</button>
+            {cartButton}
+          </header>
+          <div className="messages" role="log" aria-label="Conversation">
+            {messages.map((m, i) => (
+              <Message key={m.id} message={m} cart={cart} safety={safety} active={i === messages.length - 1 && !busy} onYes={() => send("Yes, place the order")} onChange={() => field.current?.focus()} />
+            ))}
+            {waiting && <p className="thinking" role="status">Genie is working on it<i /><i /><i /></p>}
+            {error && <p className="error" role="alert">{friendly(error)}</p>}
+            <div ref={end} />
+          </div>
+          {composer}
+        </>}
       </main>
 
-      <aside className="cart" aria-label="Your cart"><h2>Your cart</h2>{panel}</aside>
+      <aside className="panel cart" aria-label="Your cart"><h2>Your cart</h2>{panel}</aside>
+      {/* On phones the cart opens over the page. A click on the backdrop lands on the dialog itself. */}
+      <dialog ref={cartSheet} className="cart-sheet" aria-label="Your cart" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
+        <div><header><h2>Your cart</h2><button className="round" aria-label="Close the cart" onClick={() => cartSheet.current?.close()}><Icon name="close" /></button></header>{panel}</div>
+      </dialog>
     </div>
   );
+}
+
+/** The words of a reply, with the bill's total before the final question, since a listener may not be looking at it. */
+function spokenReply(message: UIMessage): string {
+  const text = message.parts.flatMap((p) => (p.type === "text" && p.text.trim() ? [p.text.trim()] : [])).join(" ");
+  const bill = message.parts.flatMap((p) => {
+    if (!isToolUIPart(p) || p.state !== "output-available") return [];
+    const output = p.output as Output;
+    return getToolName(p) === "add_to_cart" ? [output.bill as BillOutput | undefined] : getToolName(p) === "preview_order" && !output.error ? [output as unknown as BillOutput] : [];
+  }).at(-1);
+  if (!bill) return text;
+  const question = /[^.!?।]*\?\s*$/.exec(text)?.[0] ?? "";
+  const total = `${bill.items.map((i) => `${i.quantity} ${i.name}`).join(", ")}: ${rupees(bill.total)}.`;
+  return [text.slice(0, text.length - question.length), total, question].map((s) => s.trim()).filter(Boolean).join(" ");
 }
 
 /** False once the cart has been edited, when the bill on screen can no longer be approved. */
@@ -123,9 +185,9 @@ const TOOL_LABELS: Record<string, [doing: string, done: string]> = {
   track_order: ["Checking the order", "Checked the order"], cancel_order: ["Cancelling the order", "Cancelled the order"],
 };
 
-type MessageProps = { message: UIMessage; cart: Cart; active: boolean; onYes: () => void; onChange: () => void };
+type MessageProps = { message: UIMessage; cart: Cart; safety: string; active: boolean; onYes: () => void; onChange: () => void };
 
-function Message({ message, cart, active, onYes, onChange }: MessageProps) {
+function Message({ message, cart, safety, active, onYes, onChange }: MessageProps) {
   if (message.role === "user") {
     return <p className="bubble">{message.parts.map((p) => (p.type === "text" ? p.text : "")).join("")}</p>;
   }
@@ -140,7 +202,7 @@ function Message({ message, cart, active, onYes, onChange }: MessageProps) {
         if (part.type === "text") return part.text.trim() ? <p key={i} className="text">{part.text}</p> : null;
         return isToolUIPart(part) ? <Tool key={i} part={part} /> : null;
       })}
-      {bill && <BillCard bill={bill} active={active && cart.problems.length === 0 && sameItems(bill.items, cart.items)} onYes={onYes} onChange={onChange} />}
+      {bill && <BillCard bill={bill} safety={safety} active={active && cart.problems.length === 0 && sameItems(bill.items, cart.items)} onYes={onYes} onChange={onChange} />}
       {card?.tool === "place_order" && (card.output.placed
         ? <OrderCard initial={card.output.order as Order} />
         : <SecondConfirmCard total={card.output.total as number} active={active} onYes={onYes} onChange={onChange} />)}
@@ -153,11 +215,12 @@ function Tool({ part }: { part: Extract<UIMessage["parts"][number], { toolCallId
   const name = getToolName(part);
   const [doing, done] = TOOL_LABELS[name] ?? [name, name];
   const output = part.state === "output-available" ? (part.output as Output) : undefined;
-  const failed = part.state === "output-error" || output?.error || output?.placed === false;
-  const label = output?.error ? `${doing}: stopped` : output?.placed === false ? "Asked for a second yes" : output ? done : failed ? `${doing}: failed` : `${doing}…`;
+  const failed = part.state === "output-error" || output?.error;
+  const asked = output?.placed === false;
+  const label = output?.error ? `${doing}: stopped` : asked ? "Asked for a second yes" : output ? done : failed ? `${doing}: failed` : `${doing}…`;
   return (
-    <details className="tool" data-state={failed ? "stopped" : output ? "done" : "running"}>
-      <summary>{label}</summary>
+    <details className="tool" data-state={failed ? "stopped" : asked ? "asked" : output ? "done" : "running"}>
+      <summary><Icon name={failed ? "blocked" : asked ? "shield" : "check"} size={16} />{label}</summary>
       <dl>
         <dt>Tool</dt><dd><code>{name}</code></dd>
         {part.input != null && Object.keys(part.input).length > 0 && <><dt>Sent</dt><dd><code>{JSON.stringify(part.input)}</code></dd></>}

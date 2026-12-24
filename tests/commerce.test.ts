@@ -106,6 +106,12 @@ describe("search and menus", () => {
     expect(await dishesFor("pizza")).toEqual([]);
   });
 
+  it("says when the restaurant asked for is closed", async () => {
+    const user = await makeUser();
+    expect(await search(user, { restaurant_name: "Spice Junction 13" })).toMatchObject({ total_restaurants: 0, closed_restaurants: ["Spice Junction 13"] });
+    expect((await search(user, { restaurant_name: "Spice House 7" })).closed_restaurants).toEqual([]);
+  });
+
   it("says when matches were hidden for safety", async () => {
     const result = await search(await makeUser({ city: "Chennai", allergens: ["shellfish"] }), { query: "prawn curry" });
     expect(result.restaurants).toEqual([]);

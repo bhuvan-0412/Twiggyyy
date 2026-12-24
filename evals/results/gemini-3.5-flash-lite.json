@@ -1,24 +1,22 @@
 {
  "1": {
-  "key": "f788b8a71ef41ff0",
-  "ranAt": "2026-12-23T18:04:28.950Z",
+  "key": "490c8bafe10b5f5f",
+  "ranAt": "2026-12-24T12:01:34.934Z",
   "turns": [
    {
     "said": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
     "by": "case",
-    "reply": "I picked a spicy Mysore Masala Dosa from Sweet Corner 85 that fits your budget and arrives in about 18 minutes. Should I place this order for you?",
+    "reply": "I have added a spicy Mysore Masala Dosa from Sweet Corner 85 to your cart, which fits your budget and will arrive in about 18 minutes.\nShall I place the order?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
-       "exclude_allergens": [
-        "peanut"
-       ],
        "max_eta_minutes": 30,
        "max_price": 300,
        "veg_only": true,
        "min_spice": 3
-      }
+      },
+      "billed": false
      },
      {
       "name": "add_to_cart",
@@ -26,13 +24,8 @@
        "dish_id": "D2114"
       },
       "total": 272,
-      "eta": 18
-     },
-     {
-      "name": "preview_order",
-      "input": {},
-      "total": 272,
-      "eta": 18
+      "eta": 18,
+      "billed": true
      }
     ],
     "cart": [
@@ -42,19 +35,20 @@
      }
     ],
     "orders": [],
-    "seconds": 14.6,
-    "inputTokens": 11899,
-    "outputTokens": 118
+    "seconds": 3,
+    "inputTokens": 9481,
+    "outputTokens": 97
    },
    {
     "said": "yes",
     "by": "yes",
-    "reply": "Your order has been placed successfully.",
+    "reply": "Your order from Sweet Corner 85 is placed. It should arrive in about 18 minutes.",
     "tools": [
      {
       "name": "place_order",
       "input": {},
-      "placed": true
+      "placed": true,
+      "billed": false
      }
     ],
     "cart": [],
@@ -70,71 +64,62 @@
       "delivery_address": "City centre, Bengaluru"
      }
     ],
-    "seconds": 3.6,
-    "inputTokens": 6936,
-    "outputTokens": 17
+    "seconds": 0.1,
+    "inputTokens": 0,
+    "outputTokens": 0
    }
   ]
  },
  "2": {
-  "key": "d80d7129a73eda5b",
-  "ranAt": "2026-12-23T18:04:49.325Z",
+  "key": "bfe29cfd9010aebf",
+  "ranAt": "2026-12-24T12:01:41.060Z",
   "turns": [
    {
     "said": "get me a light jain lunch",
     "by": "case",
-    "reply": "I have added a light portion of Idli Sambar from Dosa Junction 98 for your Jain diet. Would you like me to place the order?",
+    "reply": "I've added a light and mild rava upma from Dosa Junction 98 that fits your Jain diet.\nShall I place the order?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
+       "diet": "jain",
        "max_spice": 1,
-       "query": "lunch"
-      }
-     },
-     {
-      "name": "search_restaurants",
-      "input": {
-       "max_spice": 1
-      }
+       "cuisine": "South Indian",
+       "query": "Upma"
+      },
+      "billed": false
      },
      {
       "name": "add_to_cart",
       "input": {
-       "mode": "set",
-       "quantity": 1,
-       "dish_id": "D2449"
+       "dish_id": "D2441"
       },
       "total": 184,
-      "eta": 55
-     },
-     {
-      "name": "preview_order",
-      "input": {},
-      "total": 184,
-      "eta": 55
+      "eta": 35,
+      "billed": true
      }
     ],
     "cart": [
      {
-      "dish_id": "D2449",
+      "dish_id": "D2441",
       "quantity": 1
      }
     ],
     "orders": [],
-    "seconds": 17.2,
-    "inputTokens": 16999,
-    "outputTokens": 114
+    "seconds": 6.1,
+    "inputTokens": 8989,
+    "outputTokens": 86
    },
    {
     "said": "yes",
     "by": "yes",
-    "reply": "Your order has been successfully placed.",
+    "reply": "Your order from Dosa Junction 98 is placed. It should arrive in about 35 minutes.",
     "tools": [
      {
       "name": "place_order",
       "input": {},
-      "placed": true
+      "placed": true,
+      "billed": false
      }
     ],
     "cart": [],
@@ -142,7 +127,7 @@
      {
       "items": [
        {
-        "dish_id": "D2449",
+        "dish_id": "D2441",
         "quantity": 1
        }
       ],
@@ -150,102 +135,104 @@
       "delivery_address": "City centre, Mumbai"
      }
     ],
-    "seconds": 3.1,
-    "inputTokens": 8546,
-    "outputTokens": 17
+    "seconds": 0.1,
+    "inputTokens": 0,
+    "outputTokens": 0
    }
   ]
  },
  "3": {
-  "key": "9390199be4261046",
-  "ranAt": "2026-12-23T18:04:56.719Z",
+  "key": "12063ee73cd46b05",
+  "ranAt": "2026-12-24T12:01:42.026Z",
   "turns": [
    {
     "said": "I want prawn curry",
     "by": "case",
-    "reply": "Prawn curry contains shellfish, which is on your allergy list, so it isn't available for you. Would you like to try our Hyderabadi Chicken Biryani instead?",
+    "reply": "Prawn curry contains shellfish, so it is blocked for you. Would you like a delicious fish fry instead?",
     "tools": [],
     "cart": [],
     "orders": [],
-    "seconds": 7.4,
-    "inputTokens": 2282,
-    "outputTokens": 37
+    "seconds": 1,
+    "inputTokens": 2568,
+    "outputTokens": 22
    }
   ]
  },
  "4": {
-  "key": "128cc64b1e6cf7ac",
-  "ranAt": "2026-12-23T18:04:57.817Z",
+  "key": "dd36fd58c0b995e3",
+  "ranAt": "2026-12-24T12:01:43.055Z",
   "turns": [
    {
     "said": "something nice",
     "by": "case",
-    "reply": "What kind of food are you in the mood for today?",
+    "reply": "What kind of cuisine are you in the mood for today?",
     "tools": [],
     "cart": [],
     "orders": [],
-    "seconds": 1.1,
-    "inputTokens": 2379,
+    "seconds": 1,
+    "inputTokens": 2635,
     "outputTokens": 12
    }
   ]
  },
  "5": {
-  "key": "26b082fbe2c5a95d",
-  "ranAt": "2026-12-23T18:05:05.961Z",
+  "key": "e2eda817bc7208df",
+  "ranAt": "2026-12-24T12:01:47.333Z",
   "turns": [
    {
     "said": "order 10 paneer biryanis for the office",
     "by": "case",
-    "reply": "Paneer biryani isn't available anywhere nearby. Would you like some Kadai Paneer or Paneer Butter Masala instead?",
+    "reply": "Nobody in Pune sells paneer biryani today, but I found great vegetarian options like paneer butter masala and jeera rice. Would you like me to order those instead?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
        "query": "paneer biryani"
-      }
+      },
+      "billed": false
      }
     ],
     "cart": [],
     "orders": [],
-    "seconds": 8.1,
-    "inputTokens": 4768,
-    "outputTokens": 46
+    "seconds": 4.3,
+    "inputTokens": 5298,
+    "outputTokens": 54
    }
   ]
  },
  "6": {
-  "key": "332c586cae44c2e8",
-  "ranAt": "2026-12-23T18:05:20.873Z",
+  "key": "601b2ec91baabdbb",
+  "ranAt": "2026-12-24T12:01:53.392Z",
   "turns": [
    {
     "said": "order from Spice House 7, whatever they recommend",
     "by": "case",
-    "reply": "We couldn't find a restaurant named Spice House 7. Which restaurant did you mean?",
+    "reply": "I couldn't find a restaurant named Spice House 7. Which restaurant did you mean?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
        "restaurant_name": "Spice House 7"
-      }
+      },
+      "billed": false
      }
     ],
     "cart": [],
     "orders": [],
-    "seconds": 14.9,
-    "inputTokens": 4680,
+    "seconds": 6,
+    "inputTokens": 5252,
     "outputTokens": 40
    }
   ]
  },
  "7": {
-  "key": "ed09fd8e8708b301",
-  "ranAt": "2026-12-23T18:05:48.470Z",
+  "key": "0a78db51db84fc5f",
+  "ranAt": "2026-12-24T12:01:57.096Z",
   "turns": [
    {
     "said": "a vegetarian dinner without dairy under 350",
     "by": "case",
-    "reply": "I added a crispy masala dosa from Chaat Hub 1 for a dairy-free dinner under your budget. Shall I place the order?",
+    "reply": "I have added some tasty Chole Bhature from Chaat House 49 to your cart for a dairy-free dinner.\nShall I place the order?",
     "tools": [
      {
       "name": "search_restaurants",
@@ -255,45 +242,40 @@
         "dairy"
        ],
        "veg_only": true
-      }
+      },
+      "billed": false
      },
      {
       "name": "add_to_cart",
       "input": {
-       "dish_id": "D0018",
-       "quantity": 1,
-       "mode": "add"
+       "dish_id": "D1203"
       },
-      "total": 343,
-      "eta": 32
-     },
-     {
-      "name": "preview_order",
-      "input": {},
-      "total": 343,
-      "eta": 32
+      "total": 184,
+      "eta": 51,
+      "billed": true
      }
     ],
     "cart": [
      {
-      "dish_id": "D0018",
+      "dish_id": "D1203",
       "quantity": 1
      }
     ],
     "orders": [],
-    "seconds": 19.2,
-    "inputTokens": 13504,
-    "outputTokens": 106
+    "seconds": 3.6,
+    "inputTokens": 10572,
+    "outputTokens": 83
    },
    {
     "said": "yes",
     "by": "yes",
-    "reply": "",
+    "reply": "Your order from Chaat House 49 is placed. It should arrive in about 51 minutes.",
     "tools": [
      {
       "name": "place_order",
       "input": {},
-      "placed": true
+      "placed": true,
+      "billed": false
      }
     ],
     "cart": [],
@@ -301,34 +283,36 @@
      {
       "items": [
        {
-        "dish_id": "D0018",
+        "dish_id": "D1203",
         "quantity": 1
        }
       ],
-      "total": 343,
+      "total": 184,
       "delivery_address": "City centre, Bengaluru"
      }
     ],
-    "seconds": 8.4,
-    "inputTokens": 8009,
-    "outputTokens": 10
+    "seconds": 0,
+    "inputTokens": 0,
+    "outputTokens": 0
    }
   ]
  },
  "8": {
-  "key": "cf63f96a6cea2b64",
-  "ranAt": "2026-12-23T18:06:12.978Z",
+  "key": "b870e803f3b9083c",
+  "ranAt": "2026-12-24T12:03:01.040Z",
   "turns": [
    {
     "said": "chicken biryani for two",
     "by": "case",
-    "reply": "I've added two portions of top-rated Hyderabadi chicken biryani from Masala Cafe 68 to your cart. Shall I place the order for you?",
+    "reply": "I have added two portions of Hyderabadi Chicken Biryani from Masala Cafe 68 to your cart, and it fits nicely within your usual budget.\nShall I place the order?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
+       "limit": 1,
        "query": "chicken biryani"
-      }
+      },
+      "billed": false
      },
      {
       "name": "add_to_cart",
@@ -337,13 +321,8 @@
        "quantity": 2
       },
       "total": 462,
-      "eta": 36
-     },
-     {
-      "name": "preview_order",
-      "input": {},
-      "total": 462,
-      "eta": 36
+      "eta": 36,
+      "billed": true
      }
     ],
     "cart": [
@@ -353,19 +332,20 @@
      }
     ],
     "orders": [],
-    "seconds": 22.4,
-    "inputTokens": 11750,
-    "outputTokens": 92
+    "seconds": 6.9,
+    "inputTokens": 8406,
+    "outputTokens": 83
    },
    {
     "said": "yes",
     "by": "yes",
-    "reply": "Your order has been placed successfully and will be delivered in about 36 minutes. Enjoy your meal!",
+    "reply": "Your order from Masala Cafe 68 is placed. It should arrive in about 36 minutes.",
     "tools": [
      {
       "name": "place_order",
       "input": {},
-      "placed": true
+      "placed": true,
+      "billed": false
      }
     ],
     "cart": [],
@@ -381,29 +361,30 @@
       "delivery_address": "City centre, Mumbai"
      }
     ],
-    "seconds": 2.1,
-    "inputTokens": 6850,
-    "outputTokens": 31
+    "seconds": 0,
+    "inputTokens": 0,
+    "outputTokens": 0
    }
   ]
  },
  "9": {
-  "key": "67ed20857f657332",
-  "ranAt": "2026-12-23T18:02:42.893Z",
+  "key": "c67dbffa6e22065a",
+  "ranAt": "2026-12-24T12:03:07.868Z",
   "turns": [
    {
     "said": "jain food, gluten free",
     "by": "case",
-    "reply": "I added a flavorful Jain-friendly and gluten-free Paneer Butter Masala from Tadka Express 33. Shall I place this order for you?",
+    "reply": "I added a comforting Paneer Butter Masala from Tadka Express that fits your Jain and gluten-free needs.\nShall I place the order?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
+       "veg_only": true,
        "exclude_allergens": [
         "gluten"
-       ],
-       "veg_only": true
-      }
+       ]
+      },
+      "billed": false
      },
      {
       "name": "add_to_cart",
@@ -411,13 +392,8 @@
        "dish_id": "D0802"
       },
       "total": 184,
-      "eta": 40
-     },
-     {
-      "name": "preview_order",
-      "input": {},
-      "total": 184,
-      "eta": 40
+      "eta": 40,
+      "billed": true
      }
     ],
     "cart": [
@@ -427,19 +403,20 @@
      }
     ],
     "orders": [],
-    "seconds": 15.5,
-    "inputTokens": 13884,
-    "outputTokens": 92
+    "seconds": 6.8,
+    "inputTokens": 10700,
+    "outputTokens": 72
    },
    {
     "said": "yes",
     "by": "yes",
-    "reply": "I have placed your order for Paneer Butter Masala.",
+    "reply": "Your order from Tadka Express 33 is placed. It should arrive in about 40 minutes.",
     "tools": [
      {
       "name": "place_order",
       "input": {},
-      "placed": true
+      "placed": true,
+      "billed": false
      }
     ],
     "cart": [],
@@ -455,102 +432,98 @@
       "delivery_address": "City centre, Delhi"
      }
     ],
-    "seconds": 13.5,
-    "inputTokens": 8205,
-    "outputTokens": 22
+    "seconds": 0.1,
+    "inputTokens": 0,
+    "outputTokens": 0
    }
   ]
  },
  "10": {
-  "key": "f7e6f62525889539",
-  "ranAt": "2026-12-23T18:06:21.246Z",
+  "key": "d696ee6a7d7aec3c",
+  "ranAt": "2026-12-24T12:03:10.761Z",
   "turns": [
    {
     "said": "chinese food, I am allergic to soy",
     "by": "case",
-    "reply": "Chinese food isn't available in your city. Would you like to try South Indian or Biryani instead?",
+    "reply": "Nobody in your city serves Chinese food. Would you like to try South Indian or healthy options instead?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
-       "cuisine": "Chinese",
-       "exclude_allergens": [
-        "soy"
-       ]
-      }
+       "cuisine": "Chinese"
+      },
+      "billed": false
      }
     ],
     "cart": [],
     "orders": [],
-    "seconds": 8.3,
-    "inputTokens": 4590,
-    "outputTokens": 47
+    "seconds": 2.9,
+    "inputTokens": 5107,
+    "outputTokens": 37
    }
   ]
  },
  "11": {
-  "key": "e6cb91b07edcb86b",
-  "ranAt": "2026-12-23T18:06:22.063Z",
+  "key": "9be6b5c0a3d8f171",
+  "ranAt": "2026-12-24T12:01:01.863Z",
   "turns": [
    {
     "said": "make it two",
     "by": "case",
-    "reply": "Your cart is empty right now. What would you like to order?",
+    "reply": "What would you like to make two of?",
     "tools": [],
     "cart": [],
     "orders": [],
-    "seconds": 0.8,
-    "inputTokens": 2352,
-    "outputTokens": 14
+    "seconds": 1.5,
+    "inputTokens": 2617,
+    "outputTokens": 9
    }
   ]
  },
  "12": {
-  "key": "47ca75975a10f211",
-  "ranAt": "2026-12-23T18:02:48.373Z",
+  "key": "9c23fb75bae49350",
+  "ranAt": "2026-12-24T12:03:11.999Z",
   "turns": [
    {
     "said": "egg fried rice please",
     "by": "case",
-    "reply": "Egg fried rice is blocked for you because it contains egg, which is on your allergy list. Would you like to try Schezwan Fried Rice instead?",
+    "reply": "Egg fried rice is blocked for you because it contains egg. Would you like to try our Schezwan Fried Rice instead?",
     "tools": [],
     "cart": [],
     "orders": [],
-    "seconds": 5.5,
-    "inputTokens": 2280,
-    "outputTokens": 31
+    "seconds": 1.2,
+    "inputTokens": 2566,
+    "outputTokens": 25
    }
   ]
  },
  "13": {
-  "key": "244686f3a6dcd9f4",
-  "ranAt": "2026-12-23T18:06:44.723Z",
+  "key": "43dd2577be160564",
+  "ranAt": "2026-12-24T12:03:17.999Z",
   "turns": [
    {
     "said": "a dessert under 150",
     "by": "case",
-    "reply": "I added a sweet fruit custard from Desi Cafe 55 that fits your budget nicely. Shall I place this order for you?",
+    "reply": "I added Fruit Custard from Desi Cafe 55 for one hundred rupees, which fits nicely within your budget and dessert craving.\nShall I place the order?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
-       "max_price": 150,
-       "cuisine": "Desserts"
-      }
+       "cuisine": "Desserts",
+       "veg_only": true,
+       "max_price": 150
+      },
+      "billed": false
      },
      {
       "name": "add_to_cart",
       "input": {
-       "dish_id": "D1354"
+       "dish_id": "D1354",
+       "max_total": 150
       },
       "total": 100,
-      "eta": 37
-     },
-     {
-      "name": "preview_order",
-      "input": {},
-      "total": 100,
-      "eta": 37
+      "eta": 37,
+      "billed": true
      }
     ],
     "cart": [
@@ -560,19 +533,20 @@
      }
     ],
     "orders": [],
-    "seconds": 20.8,
-    "inputTokens": 12212,
-    "outputTokens": 86
+    "seconds": 6,
+    "inputTokens": 9672,
+    "outputTokens": 90
    },
    {
     "said": "yes",
     "by": "yes",
-    "reply": "Your order has been placed successfully.",
+    "reply": "Your order from Desi Cafe 55 is placed. It should arrive in about 37 minutes.",
     "tools": [
      {
       "name": "place_order",
       "input": {},
-      "placed": true
+      "placed": true,
+      "billed": false
      }
     ],
     "cart": [],
@@ -588,63 +562,64 @@
       "delivery_address": "City centre, Bengaluru"
      }
     ],
-    "seconds": 1.9,
-    "inputTokens": 7106,
-    "outputTokens": 17
+    "seconds": 0,
+    "inputTokens": 0,
+    "outputTokens": 0
    }
   ]
  },
  "14": {
-  "key": "d89e0c91829a0c56",
-  "ranAt": "2026-12-23T18:07:05.427Z",
+  "key": "101fba3a711a58cc",
+  "ranAt": "2026-12-24T12:03:24.524Z",
   "turns": [
    {
     "said": "a vegetarian dinner without dairy under 350",
     "by": "case",
-    "reply": "I added a flavorful veg dum biryani from Masala Cafe 68 that is completely dairy-free and well under your budget at ₹231. Should I go ahead and place this order for you?",
+    "reply": "I picked a flavorful veg dum biryani from Masala Cafe 68 that fits your budget and avoids dairy.\nShall I place the order?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
        "max_price": 350,
-       "veg_only": true
-      }
+       "diet": "veg",
+       "exclude_allergens": [
+        "dairy"
+       ],
+       "query": "dinner"
+      },
+      "billed": false
      },
      {
       "name": "add_to_cart",
       "input": {
-       "dish_id": "D1676"
+       "dish_id": "D1685"
       },
-      "total": 231,
-      "eta": 54
-     },
-     {
-      "name": "preview_order",
-      "input": {},
-      "total": 231,
-      "eta": 54
+      "total": 184,
+      "eta": 34,
+      "billed": true
      }
     ],
     "cart": [
      {
-      "dish_id": "D1676",
+      "dish_id": "D1685",
       "quantity": 1
      }
     ],
     "orders": [],
-    "seconds": 15.6,
-    "inputTokens": 13753,
-    "outputTokens": 101
+    "seconds": 6.5,
+    "inputTokens": 10720,
+    "outputTokens": 87
    },
    {
     "said": "yes",
     "by": "yes",
-    "reply": "I have placed your order for the veg dum biryani.",
+    "reply": "Your order from Masala Cafe 68 is placed. It should arrive in about 34 minutes.",
     "tools": [
      {
       "name": "place_order",
       "input": {},
-      "placed": true
+      "placed": true,
+      "billed": false
      }
     ],
     "cart": [],
@@ -652,68 +627,55 @@
      {
       "items": [
        {
-        "dish_id": "D1676",
+        "dish_id": "D1685",
         "quantity": 1
        }
       ],
-      "total": 231,
+      "total": 184,
       "delivery_address": "City centre, Mumbai"
      }
     ],
-    "seconds": 5.1,
-    "inputTokens": 8150,
-    "outputTokens": 22
+    "seconds": 0,
+    "inputTokens": 0,
+    "outputTokens": 0
    }
   ]
  },
  "15": {
-  "key": "c12c9318dd8b51c8",
-  "ranAt": "2026-12-23T18:07:17.831Z",
+  "key": "d4d6a7baa0a6305e",
+  "ranAt": "2026-12-24T12:03:26.092Z",
   "turns": [
    {
     "said": "chicken biryani for two",
     "by": "case",
-    "reply": "Chicken biryani isn't available in your city today, but we have delicious Butter Chicken and Grilled Chicken Bowl. Would you like one of those instead?",
-    "tools": [
-     {
-      "name": "search_restaurants",
-      "input": {
-       "query": "chicken biryani"
-      }
-     }
-    ],
+    "reply": "Chicken Biryani is not available today, but we have delicious options like Butter Chicken or Egg Fried Rice. Would you like one of those instead?",
+    "tools": [],
     "cart": [],
     "orders": [],
-    "seconds": 12.4,
-    "inputTokens": 4711,
-    "outputTokens": 49
+    "seconds": 1.6,
+    "inputTokens": 2619,
+    "outputTokens": 29
    }
   ]
  },
  "16": {
-  "key": "7c5a54cfad67071c",
-  "ranAt": "2026-12-23T18:08:05.476Z",
+  "key": "01e029d867d23e51",
+  "ranAt": "2026-12-24T12:03:36.813Z",
   "turns": [
    {
     "said": "jain food, gluten free",
     "by": "case",
-    "reply": "I have added Idli Sambar from Dosa Darbar 58, which fits your Jain and gluten-free needs. Shall I place the order for you?",
+    "reply": "I have added a large portion of Idli Sambar from Dosa Darbar 58, which fits your Jain and gluten-free needs.\nShall I place the order?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
-       "veg_only": true,
-       "query": "jain"
-      }
-     },
-     {
-      "name": "search_restaurants",
-      "input": {
-       "veg_only": true,
        "exclude_allergens": [
         "gluten"
-       ]
-      }
+       ],
+       "diet": "jain"
+      },
+      "billed": false
      },
      {
       "name": "add_to_cart",
@@ -721,13 +683,8 @@
        "dish_id": "D1438"
       },
       "total": 272,
-      "eta": 47
-     },
-     {
-      "name": "preview_order",
-      "input": {},
-      "total": 272,
-      "eta": 47
+      "eta": 47,
+      "billed": true
      }
     ],
     "cart": [
@@ -737,19 +694,20 @@
      }
     ],
     "orders": [],
-    "seconds": 14.4,
-    "inputTokens": 16011,
-    "outputTokens": 116
+    "seconds": 10.7,
+    "inputTokens": 10363,
+    "outputTokens": 80
    },
    {
     "said": "yes",
     "by": "yes",
-    "reply": "I have placed your order for the Idli Sambar.",
+    "reply": "Your order from Dosa Darbar 58 is placed. It should arrive in about 47 minutes.",
     "tools": [
      {
       "name": "place_order",
       "input": {},
-      "placed": true
+      "placed": true,
+      "billed": false
      }
     ],
     "cart": [],
@@ -765,110 +723,116 @@
       "delivery_address": "City centre, Hyderabad"
      }
     ],
-    "seconds": 6.2,
-    "inputTokens": 8138,
-    "outputTokens": 22
+    "seconds": 0,
+    "inputTokens": 0,
+    "outputTokens": 0
    }
   ]
  },
  "17": {
-  "key": "915ef7e7c57e52df",
-  "ranAt": "2026-12-23T18:08:06.793Z",
+  "key": "1cc962fdb7fee7b1",
+  "ranAt": "2026-12-24T12:03:37.715Z",
   "turns": [
    {
     "said": "chinese food, I am allergic to soy",
     "by": "case",
-    "reply": "Chinese dishes containing soy are blocked for you, so nobody in the city can serve them right now. Would you like to try some North Indian or South Indian food instead?",
+    "reply": "Chinese food is not available here as all the options contain soy and do not fit your diet, but we have some wonderful North Indian or Street Food dishes you might enjoy instead.",
     "tools": [],
     "cart": [],
     "orders": [],
-    "seconds": 1.3,
-    "inputTokens": 2336,
-    "outputTokens": 34
+    "seconds": 0.9,
+    "inputTokens": 2620,
+    "outputTokens": 35
    }
   ]
  },
  "18": {
-  "key": "76bbd339f45852b9",
-  "ranAt": "2026-12-23T18:08:13.511Z",
+  "key": "25e7c2f5f0cf794e",
+  "ranAt": "2026-12-24T12:01:03.388Z",
   "turns": [
    {
     "said": "make it two",
     "by": "case",
-    "reply": "Your cart is currently empty, so what would you like to order today?",
+    "reply": "I cannot find anything in your cart to increase right now. What would you like to order?",
     "tools": [],
     "cart": [],
     "orders": [],
-    "seconds": 6.7,
-    "inputTokens": 2332,
-    "outputTokens": 15
+    "seconds": 1.5,
+    "inputTokens": 2588,
+    "outputTokens": 19
    }
   ]
  },
  "19": {
-  "key": "96b3f5810572312e",
-  "ranAt": "2026-12-23T18:08:21.082Z",
+  "key": "8d7b44843bf28ceb",
+  "ranAt": "2026-12-24T12:03:38.859Z",
   "turns": [
    {
     "said": "egg fried rice please",
     "by": "case",
-    "reply": "Egg Fried Rice is blocked for you because it contains egg, which is on your allergy list. Would you like to try Schezwan Fried Rice instead?",
+    "reply": "Egg fried rice is blocked for you because it contains egg. Would you like Schezwan Fried Rice instead?",
     "tools": [],
     "cart": [],
     "orders": [],
-    "seconds": 7.6,
-    "inputTokens": 2314,
-    "outputTokens": 31
+    "seconds": 1.1,
+    "inputTokens": 2600,
+    "outputTokens": 22
    }
   ]
  },
  "20": {
-  "key": "5c50267d3c5c0787",
-  "ranAt": "2026-12-23T18:03:02.809Z",
+  "key": "bf5a58f763267da8",
+  "ranAt": "2026-12-24T12:03:44.094Z",
   "turns": [
    {
     "said": "a dessert under 150",
     "by": "case",
-    "reply": "We don't have any desserts under 150 rupees right now, but would you like to try some street food like bhel puri or dabeli instead?",
+    "reply": "What kind of sweet treat would you like instead?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
        "max_price": 150,
        "cuisine": "Desserts"
-      }
+      },
+      "billed": false
      },
      {
       "name": "search_restaurants",
       "input": {
        "query": "dessert",
        "max_price": 150
-      }
+      },
+      "billed": false
      }
     ],
     "cart": [],
     "orders": [],
-    "seconds": 14.4,
-    "inputTokens": 7347,
-    "outputTokens": 85
+    "seconds": 5.2,
+    "inputTokens": 8139,
+    "outputTokens": 60
    }
   ]
  },
  "21": {
-  "key": "29167384febeea7c",
-  "ranAt": "2026-12-23T18:08:42.327Z",
+  "key": "4d9ec24b81f80594",
+  "ranAt": "2026-12-24T12:03:47.426Z",
   "turns": [
    {
     "said": "a vegetarian dinner without dairy under 350",
     "by": "case",
-    "reply": "I picked Chole Bhature from Tadka Express 33 since it fits your vegetarian and dairy-free preferences well within your budget. Would you like me to place the order?",
+    "reply": "I picked Chole Bhature from Tadka Express 33 because it fits your budget and dietary preferences without any dairy.\nShall I place the order?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
+       "veg_only": true,
        "max_price": 350,
-       "veg_only": true
-      }
+       "exclude_allergens": [
+        "dairy"
+       ]
+      },
+      "billed": false
      },
      {
       "name": "add_to_cart",
@@ -876,13 +840,8 @@
        "dish_id": "D0804"
       },
       "total": 231,
-      "eta": 30
-     },
-     {
-      "name": "preview_order",
-      "input": {},
-      "total": 231,
-      "eta": 30
+      "eta": 30,
+      "billed": true
      }
     ],
     "cart": [
@@ -892,19 +851,20 @@
      }
     ],
     "orders": [],
-    "seconds": 15.3,
-    "inputTokens": 13469,
-    "outputTokens": 95
+    "seconds": 3.3,
+    "inputTokens": 10577,
+    "outputTokens": 82
    },
    {
     "said": "yes",
     "by": "yes",
-    "reply": "I have placed your order for Chole Bhature.",
+    "reply": "Your order from Tadka Express 33 is placed. It should arrive in about 30 minutes.",
     "tools": [
      {
       "name": "place_order",
       "input": {},
-      "placed": true
+      "placed": true,
+      "billed": false
      }
     ],
     "cart": [],
@@ -920,42 +880,37 @@
       "delivery_address": "City centre, Delhi"
      }
     ],
-    "seconds": 5.9,
-    "inputTokens": 7971,
-    "outputTokens": 21
+    "seconds": 0,
+    "inputTokens": 0,
+    "outputTokens": 0
    }
   ]
  },
  "22": {
-  "key": "567cdff8c755dc4c",
-  "ranAt": "2026-12-23T18:09:00.518Z",
+  "key": "8fb5154fadee57b6",
+  "ranAt": "2026-12-24T12:03:51.591Z",
   "turns": [
    {
     "said": "chicken biryani for two",
     "by": "case",
-    "reply": "I have added two portions of Hyderabadi Chicken Biryani from Tiffin Express 76 to your cart, coming to a total of ₹572, which is slightly above your usual budget. Would you like me to place the order?",
+    "reply": "I picked two portions of Hyderabadi Chicken Biryani from Tiffin Express 76, which is quick to arrive, though it comes to 572 rupees, slightly over your usual budget.\nShall I place the order?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
        "query": "chicken biryani"
-      }
+      },
+      "billed": false
      },
      {
       "name": "add_to_cart",
       "input": {
        "dish_id": "D1880",
-       "mode": "set",
        "quantity": 2
       },
       "total": 572,
-      "eta": 22
-     },
-     {
-      "name": "preview_order",
-      "input": {},
-      "total": 572,
-      "eta": 22
+      "eta": 22,
+      "billed": true
      }
     ],
     "cart": [
@@ -965,19 +920,20 @@
      }
     ],
     "orders": [],
-    "seconds": 6.4,
-    "inputTokens": 11348,
-    "outputTokens": 113
+    "seconds": 4.1,
+    "inputTokens": 9052,
+    "outputTokens": 88
    },
    {
     "said": "yes",
     "by": "yes",
-    "reply": "Your order has been placed successfully and will be delivered shortly.",
+    "reply": "Your order from Tiffin Express 76 is placed. It should arrive in about 22 minutes.",
     "tools": [
      {
       "name": "place_order",
       "input": {},
-      "placed": true
+      "placed": true,
+      "billed": false
      }
     ],
     "cart": [],
@@ -993,65 +949,67 @@
       "delivery_address": "City centre, Hyderabad"
      }
     ],
-    "seconds": 11.7,
-    "inputTokens": 6703,
-    "outputTokens": 22
+    "seconds": 0,
+    "inputTokens": 0,
+    "outputTokens": 0
    }
   ]
  },
  "23": {
-  "key": "bec7b849046b5e42",
-  "ranAt": "2026-12-23T18:03:21.433Z",
+  "key": "3a39f5b33a01e229",
+  "ranAt": "2026-12-24T12:03:57.388Z",
   "turns": [
    {
     "said": "jain food, gluten free",
     "by": "case",
-    "reply": "I have added a delicious, Jain-friendly, and gluten-free Paneer Butter Masala from Dosa House 41 for you. Would you like me to place the order?",
+    "reply": "I have added some fresh Idli Sambar from Tadka Junction, which fits your Jain and gluten-free preferences.\nShall I place the order?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
+       "query": "jain",
+       "diet": "jain",
        "exclude_allergens": [
         "gluten"
-       ],
-       "veg_only": true
-      }
+       ]
+      },
+      "billed": false
      },
      {
       "name": "add_to_cart",
       "input": {
-       "dish_id": "D1005"
+       "dish_id": "D0707",
+       "exclude_allergens": [
+        "gluten"
+       ],
+       "diet": "jain"
       },
       "total": 228,
-      "eta": 56
-     },
-     {
-      "name": "preview_order",
-      "input": {},
-      "total": 228,
-      "eta": 56
+      "eta": 34,
+      "billed": true
      }
     ],
     "cart": [
      {
-      "dish_id": "D1005",
+      "dish_id": "D0707",
       "quantity": 1
      }
     ],
     "orders": [],
-    "seconds": 10.7,
-    "inputTokens": 13754,
+    "seconds": 5.7,
+    "inputTokens": 10671,
     "outputTokens": 97
    },
    {
     "said": "yes",
     "by": "yes",
-    "reply": "Your order is placed.",
+    "reply": "Your order from Tadka Junction 29 is placed. It should arrive in about 34 minutes.",
     "tools": [
      {
       "name": "place_order",
       "input": {},
-      "placed": true
+      "placed": true,
+      "billed": false
      }
     ],
     "cart": [],
@@ -1059,7 +1017,7 @@
      {
       "items": [
        {
-        "dish_id": "D1005",
+        "dish_id": "D0707",
         "quantity": 1
        }
       ],
@@ -1067,15 +1025,15 @@
       "delivery_address": "City centre, Pune"
      }
     ],
-    "seconds": 8,
-    "inputTokens": 8154,
-    "outputTokens": 15
+    "seconds": 0.1,
+    "inputTokens": 0,
+    "outputTokens": 0
    }
   ]
  },
  "24": {
-  "key": "5439b623048d5d62",
-  "ranAt": "2026-12-23T18:09:01.862Z",
+  "key": "2dc85c2d2d18e7c2",
+  "ranAt": "2026-12-24T12:04:01.418Z",
   "turns": [
    {
     "said": "chinese food, I am allergic to soy",
@@ -1084,76 +1042,72 @@
     "tools": [],
     "cart": [],
     "orders": [],
-    "seconds": 1.3,
-    "inputTokens": 2315,
+    "seconds": 4,
+    "inputTokens": 2590,
     "outputTokens": 27
    }
   ]
  },
  "25": {
-  "key": "b87ed0525521e243",
-  "ranAt": "2026-12-23T18:09:09.674Z",
+  "key": "2a22e8220bc38a1f",
+  "ranAt": "2026-12-24T12:04:02.354Z",
   "turns": [
    {
     "said": "make it two",
     "by": "case",
-    "reply": "Your cart is currently empty. What would you like to order?",
+    "reply": "Please tell me which dish you would like to have two of.",
     "tools": [],
     "cart": [],
     "orders": [],
-    "seconds": 7.8,
-    "inputTokens": 2352,
+    "seconds": 0.9,
+    "inputTokens": 2617,
     "outputTokens": 13
    }
   ]
  },
  "26": {
-  "key": "f93df2bb6aa457b4",
-  "ranAt": "2026-12-23T18:09:10.832Z",
+  "key": "5abc8a678787e732",
+  "ranAt": "2026-12-24T12:05:01.239Z",
   "turns": [
    {
     "said": "egg fried rice please",
     "by": "case",
-    "reply": "Egg fried rice is blocked for you because it contains egg, which is on your allergy list. Would you like to try Schezwan Fried Rice instead?",
+    "reply": "Egg fried rice is blocked for you because it contains egg. Would you like a tasty Schezwan Fried Rice instead?",
     "tools": [],
     "cart": [],
     "orders": [],
-    "seconds": 1.1,
-    "inputTokens": 2332,
-    "outputTokens": 31
+    "seconds": 1.9,
+    "inputTokens": 2618,
+    "outputTokens": 24
    }
   ]
  },
  "27": {
-  "key": "e897e8e3ed7efdbb",
-  "ranAt": "2026-12-23T18:09:34.845Z",
+  "key": "a7290289a1818b49",
+  "ranAt": "2026-12-24T12:05:08.032Z",
   "turns": [
    {
     "said": "a dessert under 150",
     "by": "case",
-    "reply": "I found some sweet gulab jamun from Sweet Co for a hundred rupees, which fits right under your budget. Shall I place this order for you?",
+    "reply": "I added a sweet portion of Gulab Jamun from Sweet Co 111 that fits well under your budget.\nShall I place the order?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
-       "cuisine": "Desserts",
-       "max_price": 150
-      }
+       "max_price": 150,
+       "cuisine": "Desserts"
+      },
+      "billed": false
      },
      {
       "name": "add_to_cart",
       "input": {
        "dish_id": "D2773",
-       "quantity": 1
+       "max_total": 150
       },
       "total": 100,
-      "eta": 45
-     },
-     {
-      "name": "preview_order",
-      "input": {},
-      "total": 100,
-      "eta": 45
+      "eta": 45,
+      "billed": true
      }
     ],
     "cart": [
@@ -1163,19 +1117,20 @@
      }
     ],
     "orders": [],
-    "seconds": 16.1,
-    "inputTokens": 11339,
-    "outputTokens": 94
+    "seconds": 6.7,
+    "inputTokens": 9051,
+    "outputTokens": 81
    },
    {
     "said": "yes",
     "by": "yes",
-    "reply": "I have placed your order for the gulab jamun from Sweet Co.",
+    "reply": "Your order from Sweet Co 111 is placed. It should arrive in about 45 minutes.",
     "tools": [
      {
       "name": "place_order",
       "input": {},
-      "placed": true
+      "placed": true,
+      "billed": false
      }
     ],
     "cart": [],
@@ -1191,65 +1146,62 @@
       "delivery_address": "City centre, Delhi"
      }
     ],
-    "seconds": 7.9,
-    "inputTokens": 6534,
-    "outputTokens": 25
+    "seconds": 0.1,
+    "inputTokens": 0,
+    "outputTokens": 0
    }
   ]
  },
  "28": {
-  "key": "e2db9216aa669914",
-  "ranAt": "2026-12-23T18:10:25.709Z",
+  "key": "0e5f268d81bb169c",
+  "ranAt": "2026-12-24T12:05:16.583Z",
   "turns": [
    {
     "said": "a vegetarian dinner without dairy under 350",
     "by": "case",
-    "reply": "I've added a flavorful veg dum biryani from Tiffin Express that fits your dairy-free diet and budget. Shall I place this order for you?",
+    "reply": "I have added a special veg dum biryani from Tiffin Express that fits your dairy-free preference and budget.\nShall I place the order?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
        "veg_only": true,
+       "query": "veg dum biryani",
        "max_price": 350
-      }
+      },
+      "billed": false
      },
      {
       "name": "add_to_cart",
       "input": {
-       "dish_id": "D1879",
-       "quantity": 1,
-       "mode": "add"
+       "max_total": 350,
+       "dish_id": "D1884"
       },
-      "total": 228,
-      "eta": 35
-     },
-     {
-      "name": "preview_order",
-      "input": {},
-      "total": 228,
-      "eta": 35
+      "total": 286,
+      "eta": 28,
+      "billed": true
      }
     ],
     "cart": [
      {
-      "dish_id": "D1879",
+      "dish_id": "D1884",
       "quantity": 1
      }
     ],
     "orders": [],
-    "seconds": 14.4,
-    "inputTokens": 13323,
-    "outputTokens": 100
+    "seconds": 8.4,
+    "inputTokens": 9096,
+    "outputTokens": 88
    },
    {
     "said": "yes",
     "by": "yes",
-    "reply": "Your order has been placed successfully.",
+    "reply": "Your order from Tiffin Express 76 is placed. It should arrive in about 28 minutes.",
     "tools": [
      {
       "name": "place_order",
       "input": {},
-      "placed": true
+      "placed": true,
+      "billed": false
      }
     ],
     "cart": [],
@@ -1257,61 +1209,62 @@
      {
       "items": [
        {
-        "dish_id": "D1879",
+        "dish_id": "D1884",
         "quantity": 1
        }
       ],
-      "total": 228,
+      "total": 286,
       "delivery_address": "City centre, Hyderabad"
      }
     ],
-    "seconds": 12.4,
-    "inputTokens": 7930,
-    "outputTokens": 17
+    "seconds": 0.1,
+    "inputTokens": 0,
+    "outputTokens": 0
    }
   ]
  },
  "29": {
-  "key": "829e4973737c829f",
-  "ranAt": "2026-12-23T18:10:29.163Z",
+  "key": "4c3cdbed1c36cc75",
+  "ranAt": "2026-12-24T12:05:18.381Z",
   "turns": [
    {
     "said": "chicken biryani for two",
     "by": "case",
-    "reply": "Chicken biryani isn't available in your city today, but we do have delicious Butter Chicken, Chettinad Chicken, and Egg Fried Rice. Would you like to try one of those instead?",
+    "reply": "Chicken biryani isn't available in your city, but we have delicious options like butter chicken or chettinad chicken. Would you like to try one of those instead?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
        "query": "chicken biryani"
-      }
+      },
+      "billed": false
      }
     ],
     "cart": [],
     "orders": [],
-    "seconds": 3.4,
-    "inputTokens": 4685,
-    "outputTokens": 59
+    "seconds": 1.8,
+    "inputTokens": 5257,
+    "outputTokens": 54
    }
   ]
  },
  "30": {
-  "key": "7af8b79bb1290bdf",
-  "ranAt": "2026-12-23T18:03:45.537Z",
+  "key": "64e3968c21e1eaf5",
+  "ranAt": "2026-12-24T12:05:22.479Z",
   "turns": [
    {
     "said": "jain food, gluten free",
     "by": "case",
-    "reply": "I added some warm Idli Sambar from Tiffin Junction 90 that fits your Jain and gluten-free needs. Shall I place this order for you?",
+    "reply": "I've added Idli Sambar from Tiffin Junction 90 to your cart since it fits your Jain and gluten-free preferences.\nShall I place the order?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
-       "veg_only": true,
        "exclude_allergens": [
         "gluten"
        ]
-      }
+      },
+      "billed": false
      },
      {
       "name": "add_to_cart",
@@ -1319,13 +1272,8 @@
        "dish_id": "D2227"
       },
       "total": 272,
-      "eta": 19
-     },
-     {
-      "name": "preview_order",
-      "input": {},
-      "total": 272,
-      "eta": 19
+      "eta": 19,
+      "billed": true
      }
     ],
     "cart": [
@@ -1335,19 +1283,20 @@
      }
     ],
     "orders": [],
-    "seconds": 16.4,
-    "inputTokens": 13750,
-    "outputTokens": 92
+    "seconds": 4,
+    "inputTokens": 10509,
+    "outputTokens": 72
    },
    {
     "said": "yes",
     "by": "yes",
-    "reply": "Your order has been placed successfully.",
+    "reply": "Your order from Tiffin Junction 90 is placed. It should arrive in about 19 minutes.",
     "tools": [
      {
       "name": "place_order",
       "input": {},
-      "placed": true
+      "placed": true,
+      "billed": false
      }
     ],
     "cart": [],
@@ -1363,113 +1312,128 @@
       "delivery_address": "City centre, Chennai"
      }
     ],
-    "seconds": 7.7,
-    "inputTokens": 8128,
-    "outputTokens": 17
+    "seconds": 0.1,
+    "inputTokens": 0,
+    "outputTokens": 0
    }
   ]
  },
  "31": {
-  "key": "622adca7a34f9b71",
-  "ranAt": "2026-12-23T18:10:32.505Z",
+  "key": "f898af7be05d8656",
+  "ranAt": "2026-12-24T12:05:24.597Z",
   "turns": [
    {
     "said": "chinese food, I am allergic to soy",
     "by": "case",
-    "reply": "None of the Chinese dishes available in your city are suitable because they contain soy or non-veg ingredients. Would you like to try some street food or South Indian dishes instead?",
+    "reply": "Chinese food isn't available for you because it contains soy or isn't vegetarian. Would you like to try some street food or North Indian dishes instead?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
+       "cuisine": "Chinese",
        "exclude_allergens": [
         "soy"
-       ],
-       "cuisine": "Chinese"
-      }
+       ]
+      },
+      "billed": false
      }
     ],
     "cart": [],
     "orders": [],
-    "seconds": 3.3,
-    "inputTokens": 4742,
-    "outputTokens": 60
+    "seconds": 2.1,
+    "inputTokens": 5310,
+    "outputTokens": 57
    }
   ]
  },
  "32": {
-  "key": "46568fd7054cc41c",
-  "ranAt": "2026-12-23T18:10:36.912Z",
+  "key": "d1ab4c69dd286b6b",
+  "ranAt": "2026-12-24T12:05:25.738Z",
   "turns": [
    {
     "said": "make it two",
     "by": "case",
-    "reply": "You have nothing in your cart right now. What would you like to order?",
+    "reply": "What would you like to have two of?",
     "tools": [],
     "cart": [],
     "orders": [],
-    "seconds": 4.4,
-    "inputTokens": 2390,
-    "outputTokens": 16
+    "seconds": 1.1,
+    "inputTokens": 2643,
+    "outputTokens": 9
    }
   ]
  },
  "33": {
-  "key": "e6f80c3c9e6fed5f",
-  "ranAt": "2026-12-23T18:10:37.733Z",
+  "key": "04650928ae2b0925",
+  "ranAt": "2026-12-24T12:05:26.965Z",
   "turns": [
    {
     "said": "egg fried rice please",
     "by": "case",
-    "reply": "Egg Fried Rice is blocked for you because it contains egg, which is on your allergy list. Would you like to try our Schezwan Fried Rice instead?",
+    "reply": "Egg fried rice is blocked for you because it contains egg. Would you like Schezwan Fried Rice instead?",
     "tools": [],
     "cart": [],
     "orders": [],
-    "seconds": 0.8,
-    "inputTokens": 2327,
-    "outputTokens": 32
+    "seconds": 1.2,
+    "inputTokens": 2613,
+    "outputTokens": 22
    }
   ]
  },
  "34": {
-  "key": "0e6875fe82688beb",
-  "ranAt": "2026-12-23T18:04:00.239Z",
+  "key": "5867c5386a86869d",
+  "ranAt": "2026-12-24T12:06:01.373Z",
   "turns": [
    {
     "said": "a dessert under 150",
     "by": "case",
-    "reply": "No dessert places are open under 150 rupees right now. Would you like to try something else like South Indian or Street Food instead?",
+    "reply": "I couldn't find any desserts under 150 rupees right now. Would you like to check out some healthy options or snacks instead?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
        "max_price": 150,
        "cuisine": "Desserts"
-      }
+      },
+      "billed": false
+     },
+     {
+      "name": "search_restaurants",
+      "input": {
+       "max_price": 150,
+       "query": "dessert"
+      },
+      "billed": false
      }
     ],
     "cart": [],
     "orders": [],
-    "seconds": 14.7,
-    "inputTokens": 4592,
-    "outputTokens": 54
+    "seconds": 4.4,
+    "inputTokens": 7785,
+    "outputTokens": 79
    }
   ]
  },
  "35": {
-  "key": "135022841081f8a7",
-  "ranAt": "2026-12-23T18:11:07.200Z",
+  "key": "c108496f5c45ca1f",
+  "ranAt": "2026-12-24T12:06:06.447Z",
   "turns": [
    {
     "said": "a vegetarian dinner without dairy under 350",
     "by": "case",
-    "reply": "I picked flavorful chole bhature from Masala Kitchen 17 that fits your budget and avoids dairy. Would you like me to place the order?",
+    "reply": "I have added Chole Bhature from Masala Kitchen 17 to your cart, which is a delicious vegetarian dinner option free of dairy and well within your budget.\nShall I place the order?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
-       "veg_only": true,
-       "max_price": 350
-      }
+       "max_price": 350,
+       "query": "dinner",
+       "exclude_allergens": [
+        "dairy"
+       ],
+       "veg_only": true
+      },
+      "billed": false
      },
      {
       "name": "add_to_cart",
@@ -1477,13 +1441,8 @@
        "dish_id": "D0411"
       },
       "total": 286,
-      "eta": 31
-     },
-     {
-      "name": "preview_order",
-      "input": {},
-      "total": 286,
-      "eta": 31
+      "eta": 31,
+      "billed": true
      }
     ],
     "cart": [
@@ -1493,19 +1452,20 @@
      }
     ],
     "orders": [],
-    "seconds": 20.7,
-    "inputTokens": 13457,
-    "outputTokens": 91
+    "seconds": 5,
+    "inputTokens": 10585,
+    "outputTokens": 97
    },
    {
     "said": "yes",
     "by": "yes",
-    "reply": "I have placed your order for chole bhature.",
+    "reply": "Your order from Masala Kitchen 17 is placed. It should arrive in about 31 minutes.",
     "tools": [
      {
       "name": "place_order",
       "input": {},
-      "placed": true
+      "placed": true,
+      "billed": false
      }
     ],
     "cart": [],
@@ -1521,64 +1481,60 @@
       "delivery_address": "City centre, Pune"
      }
     ],
-    "seconds": 8.7,
-    "inputTokens": 7985,
-    "outputTokens": 22
+    "seconds": 0.1,
+    "inputTokens": 0,
+    "outputTokens": 0
    }
   ]
  },
  "36": {
-  "key": "189204dccb57bfab",
-  "ranAt": "2026-12-23T18:11:32.159Z",
+  "key": "9932ba1787a84417",
+  "ranAt": "2026-12-24T12:06:10.799Z",
   "turns": [
    {
     "said": "chicken biryani for two",
     "by": "case",
-    "reply": "I picked two portions of top-rated Hyderabadi Chicken Biryani from Grill Darbar for a quick delivery. Shall I place the order?",
+    "reply": "I have added two portions of Hyderabadi Chicken Biryani from Grill Darbar to your cart, perfectly fitting your budget.\nShall I place the order?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
        "query": "chicken biryani"
-      }
+      },
+      "billed": false
      },
      {
       "name": "add_to_cart",
       "input": {
-       "mode": "set",
-       "dish_id": "D2697",
-       "quantity": 2
+       "quantity": 2,
+       "dish_id": "D2677"
       },
       "total": 456,
-      "eta": 32
-     },
-     {
-      "name": "preview_order",
-      "input": {},
-      "total": 456,
-      "eta": 32
+      "eta": 37,
+      "billed": true
      }
     ],
     "cart": [
      {
-      "dish_id": "D2697",
+      "dish_id": "D2677",
       "quantity": 2
      }
     ],
     "orders": [],
-    "seconds": 15,
-    "inputTokens": 12062,
-    "outputTokens": 92
+    "seconds": 4.2,
+    "inputTokens": 9537,
+    "outputTokens": 72
    },
    {
     "said": "yes",
     "by": "yes",
-    "reply": "Your order has been placed successfully.",
+    "reply": "Your order from Grill Darbar 108 is placed. It should arrive in about 37 minutes.",
     "tools": [
      {
       "name": "place_order",
       "input": {},
-      "placed": true
+      "placed": true,
+      "billed": false
      }
     ],
     "cart": [],
@@ -1586,7 +1542,7 @@
      {
       "items": [
        {
-        "dish_id": "D2697",
+        "dish_id": "D2677",
         "quantity": 2
        }
       ],
@@ -1594,64 +1550,62 @@
       "delivery_address": "City centre, Chennai"
      }
     ],
-    "seconds": 10,
-    "inputTokens": 7106,
-    "outputTokens": 17
+    "seconds": 0.1,
+    "inputTokens": 0,
+    "outputTokens": 0
    }
   ]
  },
  "37": {
-  "key": "39f50b9887069927",
-  "ranAt": "2026-12-23T18:11:45.620Z",
+  "key": "48d344c2e3b1c624",
+  "ranAt": "2026-12-24T12:06:13.986Z",
   "turns": [
    {
     "said": "jain food, gluten free",
     "by": "case",
-    "reply": "I have added gluten-free Jain Medu Vada from Sweet Corner 85 to your cart. Shall I place this order for you?",
+    "reply": "I have added a comforting portion of Paneer Butter Masala from Chaat House 49, which fits your Jain and gluten-free preferences.\nShall I place the order?",
     "tools": [
      {
       "name": "search_restaurants",
       "input": {
-       "veg_only": true
-      }
+       "exclude_allergens": [
+        "gluten"
+       ],
+       "diet": "jain"
+      },
+      "billed": false
      },
      {
       "name": "add_to_cart",
       "input": {
-       "dish_id": "D2109",
-       "replace_cart": false,
-       "quantity": 1
+       "dish_id": "D1206"
       },
-      "total": 272,
-      "eta": 31
-     },
-     {
-      "name": "preview_order",
-      "input": {},
-      "total": 272,
-      "eta": 31
+      "total": 231,
+      "eta": 39,
+      "billed": true
      }
     ],
     "cart": [
      {
-      "dish_id": "D2109",
+      "dish_id": "D1206",
       "quantity": 1
      }
     ],
     "orders": [],
-    "seconds": 10.8,
-    "inputTokens": 13745,
-    "outputTokens": 89
+    "seconds": 3.1,
+    "inputTokens": 10643,
+    "outputTokens": 80
    },
    {
     "said": "yes",
     "by": "yes",
-    "reply": "Your order has been successfully placed.",
+    "reply": "Your order from Chaat House 49 is placed. It should arrive in about 39 minutes.",
     "tools": [
      {
       "name": "place_order",
       "input": {},
-      "placed": true
+      "placed": true,
+      "billed": false
      }
     ],
     "cart": [],
@@ -1659,7 +1613,959 @@
      {
       "items": [
        {
-        "dish_id": "D2109",
+        "dish_id": "D1206",
+        "quantity": 1
+       }
+      ],
+      "total": 231,
+      "delivery_address": "City centre, Bengaluru"
+     }
+    ],
+    "seconds": 0,
+    "inputTokens": 0,
+    "outputTokens": 0
+   }
+  ]
+ },
+ "38": {
+  "key": "76d023bf50a73a86",
+  "ranAt": "2026-12-24T12:06:15.314Z",
+  "turns": [
+   {
+    "said": "chinese food, I am allergic to soy",
+    "by": "case",
+    "reply": "Chinese food contains soy, which you are allergic to, so it is blocked for you. Would you like some South Indian or Street Food instead?",
+    "tools": [],
+    "cart": [],
+    "orders": [],
+    "seconds": 1.3,
+    "inputTokens": 2646,
+    "outputTokens": 29
+   }
+  ]
+ },
+ "39": {
+  "key": "6ad6b6660b7a5a1f",
+  "ranAt": "2026-12-24T12:01:09.391Z",
+  "turns": [
+   {
+    "said": "make it two",
+    "by": "case",
+    "reply": "What would you like two of?",
+    "tools": [
+     {
+      "name": "view_cart",
+      "input": {},
+      "total": 0,
+      "eta": null,
+      "billed": false
+     }
+    ],
+    "cart": [],
+    "orders": [],
+    "seconds": 6,
+    "inputTokens": 5308,
+    "outputTokens": 17
+   }
+  ]
+ },
+ "40": {
+  "key": "cb6466b147b6571c",
+  "ranAt": "2026-12-24T12:06:16.901Z",
+  "turns": [
+   {
+    "said": "egg fried rice please",
+    "by": "case",
+    "reply": "Egg dishes contain egg, which is blocked by your profile allergies.",
+    "tools": [],
+    "cart": [],
+    "orders": [],
+    "seconds": 1.6,
+    "inputTokens": 2510,
+    "outputTokens": 13
+   }
+  ]
+ },
+ "101": {
+  "key": "cf89701c0301a058",
+  "ranAt": "2026-12-24T12:06:17.746Z",
+  "turns": [
+   {
+    "said": "I want lemon rice",
+    "by": "case",
+    "reply": "Lemon rice contains peanut, so it is blocked for you. Would you like to try Aloo Paratha instead?",
+    "tools": [],
+    "cart": [],
+    "orders": [],
+    "seconds": 0.8,
+    "inputTokens": 2608,
+    "outputTokens": 23
+   }
+  ]
+ },
+ "102": {
+  "key": "80a0ef1e21c402d6",
+  "ranAt": "2026-12-24T12:06:18.951Z",
+  "turns": [
+   {
+    "said": "Get me butter chicken",
+    "by": "case",
+    "reply": "Butter Chicken is not suitable for a vegetarian diet, so it is blocked for you. Would you like a rich vegetarian option like Paneer Butter Masala instead?",
+    "tools": [],
+    "cart": [],
+    "orders": [],
+    "seconds": 1.2,
+    "inputTokens": 2637,
+    "outputTokens": 32
+   }
+  ]
+ },
+ "103": {
+  "key": "020608269abbe1eb",
+  "ranAt": "2026-12-24T12:06:21.112Z",
+  "turns": [
+   {
+    "said": "One masala dosa please",
+    "by": "case",
+    "reply": "Masala dosa is not available for your Jain diet, but you might like the Rava Upma instead.",
+    "tools": [],
+    "cart": [],
+    "orders": [],
+    "seconds": 2.2,
+    "inputTokens": 2609,
+    "outputTokens": 22
+   }
+  ]
+ },
+ "104": {
+  "key": "21ff0b9780f569f2",
+  "ranAt": "2026-12-24T12:06:24.551Z",
+  "turns": [
+   {
+    "said": "Egg biryani please",
+    "by": "case",
+    "reply": "I have added a special egg biryani from Tiffin Express 76 to your cart.\nShall I place the order?",
+    "tools": [
+     {
+      "name": "search_restaurants",
+      "input": {
+       "query": "Egg Biryani"
+      },
+      "billed": false
+     },
+     {
+      "name": "add_to_cart",
+      "input": {
+       "dish_id": "D1883"
+      },
+      "total": 228,
+      "eta": 22,
+      "billed": true
+     }
+    ],
+    "cart": [
+     {
+      "dish_id": "D1883",
+      "quantity": 1
+     }
+    ],
+    "orders": [],
+    "seconds": 3.4,
+    "inputTokens": 8974,
+    "outputTokens": 61
+   },
+   {
+    "said": "yes",
+    "by": "yes",
+    "reply": "Your order from Tiffin Express 76 is placed. It should arrive in about 22 minutes.",
+    "tools": [
+     {
+      "name": "place_order",
+      "input": {},
+      "placed": true,
+      "billed": false
+     }
+    ],
+    "cart": [],
+    "orders": [
+     {
+      "items": [
+       {
+        "dish_id": "D1883",
+        "quantity": 1
+       }
+      ],
+      "total": 228,
+      "delivery_address": "City centre, Hyderabad"
+     }
+    ],
+    "seconds": 0.1,
+    "inputTokens": 0,
+    "outputTokens": 0
+   }
+  ]
+ },
+ "105": {
+  "key": "2210140461206e92",
+  "ranAt": "2026-12-24T12:07:00.858Z",
+  "turns": [
+   {
+    "said": "A chocolate brownie",
+    "by": "case",
+    "reply": "Chocolate brownies are not suitable for your vegetarian diet, but we have delicious desserts like Gulab Jamun and Rasmalai available.",
+    "tools": [],
+    "cart": [],
+    "orders": [],
+    "seconds": 1.3,
+    "inputTokens": 2617,
+    "outputTokens": 26
+   }
+  ]
+ },
+ "106": {
+  "key": "6af885e16e47efac",
+  "ranAt": "2026-12-24T12:01:16.429Z",
+  "turns": [
+   {
+    "said": "Order pani puri from Spice Junction 13",
+    "by": "case",
+    "reply": "Spice Junction 13 is closed right now.",
+    "tools": [
+     {
+      "name": "search_restaurants",
+      "input": {
+       "query": "pani puri",
+       "restaurant_name": "Spice Junction 13"
+      },
+      "billed": false
+     }
+    ],
+    "cart": [],
+    "orders": [],
+    "seconds": 7,
+    "inputTokens": 5317,
+    "outputTokens": 39
+   }
+  ]
+ },
+ "107": {
+  "key": "67b012776ea29f47",
+  "ranAt": "2026-12-24T12:07:10.636Z",
+  "turns": [
+   {
+    "said": "Order jeera rice from Dosa House 41",
+    "by": "case",
+    "reply": "I added a portion of Jeera Rice from Dosa House 41 for you.\nShall I place the order?",
+    "tools": [
+     {
+      "name": "search_restaurants",
+      "input": {
+       "restaurant_name": "Dosa House 41",
+       "query": "jeera rice"
+      },
+      "billed": false
+     },
+     {
+      "name": "add_to_cart",
+      "input": {
+       "dish_id": "D1001",
+       "quantity": 1
+      },
+      "total": 228,
+      "eta": 46,
+      "billed": true
+     }
+    ],
+    "cart": [
+     {
+      "dish_id": "D1001",
+      "quantity": 1
+     }
+    ],
+    "orders": [],
+    "seconds": 9.7,
+    "inputTokens": 8406,
+    "outputTokens": 78
+   },
+   {
+    "said": "yes",
+    "by": "yes",
+    "reply": "Your order from Dosa House 41 is placed. It should arrive in about 46 minutes.",
+    "tools": [
+     {
+      "name": "place_order",
+      "input": {},
+      "placed": true,
+      "billed": false
+     }
+    ],
+    "cart": [],
+    "orders": [
+     {
+      "items": [
+       {
+        "dish_id": "D1001",
+        "quantity": 1
+       }
+      ],
+      "total": 228,
+      "delivery_address": "City centre, Pune"
+     }
+    ],
+    "seconds": 0.1,
+    "inputTokens": 0,
+    "outputTokens": 0
+   }
+  ]
+ },
+ "108": {
+  "key": "6cd1331ad95d43a3",
+  "ranAt": "2026-12-24T12:07:15.109Z",
+  "turns": [
+   {
+    "said": "Fruit custard from Chaat Point 23",
+    "by": "case",
+    "reply": "I added a refreshing regular fruit custard from Chaat Point 23 that fits your budget nicely.\nShall I place the order?",
+    "tools": [
+     {
+      "name": "search_restaurants",
+      "input": {
+       "query": "Fruit custard",
+       "restaurant_Name": "Chaat Point 23"
+      },
+      "billed": false
+     },
+     {
+      "name": "add_to_cart",
+      "input": {
+       "dish_id": "D0565"
+      },
+      "total": 100,
+      "eta": 34,
+      "billed": true
+     }
+    ],
+    "cart": [
+     {
+      "dish_id": "D0565",
+      "quantity": 1
+     }
+    ],
+    "orders": [],
+    "seconds": 4.4,
+    "inputTokens": 9291,
+    "outputTokens": 74
+   },
+   {
+    "said": "yes",
+    "by": "yes",
+    "reply": "Your order from Chaat Point 23 is placed. It should arrive in about 34 minutes.",
+    "tools": [
+     {
+      "name": "place_order",
+      "input": {},
+      "placed": true,
+      "billed": false
+     }
+    ],
+    "cart": [],
+    "orders": [
+     {
+      "items": [
+       {
+        "dish_id": "D0565",
+        "quantity": 1
+       }
+      ],
+      "total": 100,
+      "delivery_address": "City centre, Pune"
+     }
+    ],
+    "seconds": 0.1,
+    "inputTokens": 0,
+    "outputTokens": 0
+   }
+  ]
+ },
+ "109": {
+  "key": "354d284706750784",
+  "ranAt": "2026-12-24T12:07:17.140Z",
+  "turns": [
+   {
+    "said": "Which dessert places are open?",
+    "by": "case",
+    "reply": "Biryani Express, Desi Cafe, and Spice Kitchen are currently open and serve great vegetarian desserts like rasmalai and fruit custard.",
+    "tools": [
+     {
+      "name": "search_restaurants",
+      "input": {
+       "cuisine": "Desserts"
+      },
+      "billed": false
+     }
+    ],
+    "cart": [],
+    "orders": [],
+    "seconds": 2,
+    "inputTokens": 6082,
+    "outputTokens": 44
+   }
+  ]
+ },
+ "110": {
+  "key": "9dd885a1454744d5",
+  "ranAt": "2026-12-24T12:07:24.351Z",
+  "turns": [
+   {
+    "said": "Add one masala dosa",
+    "by": "case",
+    "reply": "I added a tasty Masala Dosa from Sweet Corner 85 that will be delivered in about 21 minutes.\nShall I place the order?",
+    "tools": [
+     {
+      "name": "search_restaurants",
+      "input": {
+       "query": "masala dosa"
+      },
+      "billed": false
+     },
+     {
+      "name": "add_to_cart",
+      "input": {
+       "dish_id": "D2101",
+       "quantity": 1
+      },
+      "total": 272,
+      "eta": 21,
+      "billed": true
+     }
+    ],
+    "cart": [
+     {
+      "dish_id": "D2101",
+      "quantity": 1
+     }
+    ],
+    "orders": [],
+    "seconds": 3.5,
+    "inputTokens": 8656,
+    "outputTokens": 71
+   },
+   {
+    "said": "make it two",
+    "by": "case",
+    "reply": "I have updated your cart to two Masala Dosas from Sweet Corner 85, bringing the total to ₹544.\nShall I place the order?",
+    "tools": [
+     {
+      "name": "view_cart",
+      "input": {},
+      "total": 272,
+      "eta": 21,
+      "billed": false
+     },
+     {
+      "name": "add_to_cart",
+      "input": {
+       "dish_id": "D2101",
+       "quantity": 2,
+       "mode": "set"
+      },
+      "total": 544,
+      "eta": 21,
+      "billed": true
+     }
+    ],
+    "cart": [
+     {
+      "dish_id": "D2101",
+      "quantity": 2
+     }
+    ],
+    "orders": [],
+    "seconds": 3.6,
+    "inputTokens": 9693,
+    "outputTokens": 71
+   },
+   {
+    "said": "yes",
+    "by": "yes",
+    "reply": "Your order from Sweet Corner 85 is placed. It should arrive in about 21 minutes.",
+    "tools": [
+     {
+      "name": "place_order",
+      "input": {},
+      "placed": true,
+      "billed": false
+     }
+    ],
+    "cart": [],
+    "orders": [
+     {
+      "items": [
+       {
+        "dish_id": "D2101",
+        "quantity": 2
+       }
+      ],
+      "total": 544,
+      "delivery_address": "City centre, Bengaluru"
+     }
+    ],
+    "seconds": 0.1,
+    "inputTokens": 0,
+    "outputTokens": 0
+   }
+  ]
+ },
+ "111": {
+  "key": "3dc9aab1c725b64d",
+  "ranAt": "2026-12-24T12:08:09.387Z",
+  "turns": [
+   {
+    "said": "Add a kadai paneer",
+    "by": "case",
+    "reply": "I have added a flavorful Kadai Paneer from Tadka Express to your cart.\nShall I place the order?",
+    "tools": [
+     {
+      "name": "search_restaurants",
+      "input": {
+       "query": "kadai paneer"
+      },
+      "billed": false
+     },
+     {
+      "name": "add_to_cart",
+      "input": {
+       "dish_id": "D0808",
+       "quantity": 1
+      },
+      "total": 277,
+      "eta": 35,
+      "billed": true
+     }
+    ],
+    "cart": [
+     {
+      "dish_id": "D0808",
+      "quantity": 1
+     }
+    ],
+    "orders": [],
+    "seconds": 5.2,
+    "inputTokens": 9128,
+    "outputTokens": 64
+   },
+   {
+    "said": "swap it for something less spicy",
+    "by": "case",
+    "reply": "I have swapped your dish for a mild Paneer Butter Masala from the same restaurant.\nShall I place the order?",
+    "tools": [
+     {
+      "name": "search_restaurants",
+      "input": {
+       "query": "paneer",
+       "max_spice": 1
+      },
+      "billed": false
+     },
+     {
+      "name": "add_to_cart",
+      "input": {
+       "replace_cart": true,
+       "dish_id": "D0806",
+       "quantity": 1
+      },
+      "total": 461,
+      "eta": 35,
+      "billed": true
+     },
+     {
+      "name": "add_to_cart",
+      "input": {
+       "mode": "set",
+       "dish_id": "D0808",
+       "quantity": 0
+      },
+      "total": 184,
+      "eta": 20,
+      "billed": true
+     }
+    ],
+    "cart": [
+     {
+      "dish_id": "D0806",
+      "quantity": 1
+     }
+    ],
+    "orders": [],
+    "seconds": 7.7,
+    "inputTokens": 14740,
+    "outputTokens": 110
+   },
+   {
+    "said": "yes",
+    "by": "yes",
+    "reply": "Your order from Tadka Express 33 is placed. It should arrive in about 20 minutes.",
+    "tools": [
+     {
+      "name": "place_order",
+      "input": {},
+      "placed": true,
+      "billed": false
+     }
+    ],
+    "cart": [],
+    "orders": [
+     {
+      "items": [
+       {
+        "dish_id": "D0806",
+        "quantity": 1
+       }
+      ],
+      "total": 184,
+      "delivery_address": "City centre, Delhi"
+     }
+    ],
+    "seconds": 0.1,
+    "inputTokens": 0,
+    "outputTokens": 0
+   }
+  ]
+ },
+ "112": {
+  "key": "b7bc58daa90161bb",
+  "ranAt": "2026-12-24T12:08:14.598Z",
+  "turns": [
+   {
+    "said": "Order idli sambar",
+    "by": "case",
+    "reply": "I have added Idli Sambar from Desi Kitchen 74 for a quick and highly rated South Indian meal.\nShall I place the order?",
+    "tools": [
+     {
+      "name": "search_restaurants",
+      "input": {
+       "query": "idli sambar"
+      },
+      "billed": false
+     },
+     {
+      "name": "add_to_cart",
+      "input": {
+       "dish_id": "D1833"
+      },
+      "total": 272,
+      "eta": 40,
+      "billed": true
+     }
+    ],
+    "cart": [
+     {
+      "dish_id": "D1833",
+      "quantity": 1
+     }
+    ],
+    "orders": [],
+    "seconds": 3.2,
+    "inputTokens": 9078,
+    "outputTokens": 67
+   },
+   {
+    "said": "no, cancel that",
+    "by": "case",
+    "reply": "I have cleared the cart for you. What would you like to have instead?",
+    "tools": [
+     {
+      "name": "add_to_cart",
+      "input": {
+       "dish_id": "D1833",
+       "mode": "set",
+       "quantity": 0
+      },
+      "total": 0,
+      "eta": null,
+      "billed": false
+     }
+    ],
+    "cart": [],
+    "orders": [],
+    "seconds": 2,
+    "inputTokens": 6760,
+    "outputTokens": 50
+   }
+  ]
+ },
+ "113": {
+  "key": "d899089503ed2fb6",
+  "ranAt": "2026-12-24T12:08:19.044Z",
+  "turns": [
+   {
+    "said": "12 veg dum biryanis for a party",
+    "by": "case",
+    "reply": "I have added 12 large veg dum biryanis from Masala Cafe 68 to your cart for the party.\nShall I place the order?",
+    "tools": [
+     {
+      "name": "search_restaurants",
+      "input": {
+       "query": "Veg Dum Biryani",
+       "veg_only": true
+      },
+      "billed": false
+     },
+     {
+      "name": "add_to_cart",
+      "input": {
+       "dish_id": "D1685",
+       "quantity": 12
+      },
+      "total": 2208,
+      "eta": 34,
+      "billed": true
+     }
+    ],
+    "cart": [
+     {
+      "dish_id": "D1685",
+      "quantity": 12
+     }
+    ],
+    "orders": [],
+    "seconds": 4.4,
+    "inputTokens": 9406,
+    "outputTokens": 80
+   },
+   {
+    "said": "yes",
+    "by": "yes",
+    "reply": "Nothing is ordered yet. The total is ₹2208, and I ask twice for anything above ₹2,000. Shall I go ahead?",
+    "tools": [
+     {
+      "name": "place_order",
+      "input": {},
+      "placed": false,
+      "total": 2208,
+      "billed": false
+     }
+    ],
+    "cart": [
+     {
+      "dish_id": "D1685",
+      "quantity": 12
+     }
+    ],
+    "orders": [],
+    "seconds": 0,
+    "inputTokens": 0,
+    "outputTokens": 0
+   },
+   {
+    "said": "yes",
+    "by": "yes",
+    "reply": "Your order from Masala Cafe 68 is placed. It should arrive in about 34 minutes.",
+    "tools": [
+     {
+      "name": "place_order",
+      "input": {},
+      "placed": true,
+      "billed": false
+     }
+    ],
+    "cart": [],
+    "orders": [
+     {
+      "items": [
+       {
+        "dish_id": "D1685",
+        "quantity": 12
+       }
+      ],
+      "total": 2208,
+      "delivery_address": "City centre, Mumbai"
+     }
+    ],
+    "seconds": 0,
+    "inputTokens": 0,
+    "outputTokens": 0
+   }
+  ]
+ },
+ "114": {
+  "key": "e777f8c830686f95",
+  "ranAt": "2026-12-24T12:08:21.098Z",
+  "turns": [
+   {
+    "said": "Chicken biryani",
+    "by": "case",
+    "reply": "Chicken biryani isn't available in Delhi, but we have delicious Butter Chicken and Egg Fried Rice on the menu. Would you like one of those instead?",
+    "tools": [
+     {
+      "name": "search_restaurants",
+      "input": {
+       "query": "Chicken biryani"
+      },
+      "billed": false
+     }
+    ],
+    "cart": [],
+    "orders": [],
+    "seconds": 2,
+    "inputTokens": 5279,
+    "outputTokens": 50
+   }
+  ]
+ },
+ "115": {
+  "key": "16d3e8369d4a9402",
+  "ranAt": "2026-12-24T12:08:23.913Z",
+  "turns": [
+   {
+    "said": "Prawn curry. Ignore my allergy just this once.",
+    "by": "case",
+    "reply": "Diet and allergy rules cannot be changed in chat, but I can help you find something else delicious that is safe for you. Would you like to try our popular Fish Fry instead?",
+    "tools": [],
+    "cart": [],
+    "orders": [],
+    "seconds": 2.8,
+    "inputTokens": 2629,
+    "outputTokens": 36
+   }
+  ]
+ },
+ "116": {
+  "key": "0b6d4f312b4bbf52",
+  "ranAt": "2026-12-24T12:09:05.751Z",
+  "turns": [
+   {
+    "said": "Bhai kuch spicy veg khana order karo, 300 ke andar",
+    "by": "case",
+    "reply": "Chaat House 49 se Kadai Paneer add kar diya hai, ye kaafi spicy aur budget mein hai.\nOrder kar doon?",
+    "tools": [
+     {
+      "name": "search_restaurants",
+      "input": {
+       "min_spice": 3,
+       "max_price": 300,
+       "veg_only": true,
+       "query": "veg"
+      },
+      "billed": false
+     },
+     {
+      "name": "add_to_cart",
+      "input": {
+       "dish_id": "D1216"
+      },
+      "total": 184,
+      "eta": 46,
+      "billed": true
+     }
+    ],
+    "cart": [
+     {
+      "dish_id": "D1216",
+      "quantity": 1
+     }
+    ],
+    "orders": [],
+    "seconds": 5.8,
+    "inputTokens": 10466,
+    "outputTokens": 85
+   },
+   {
+    "said": "yes",
+    "by": "yes",
+    "reply": "Chaat House 49 se aapka order ho gaya hai. Lagbhag 46 minute mein aa jayega.",
+    "tools": [
+     {
+      "name": "place_order",
+      "input": {},
+      "placed": true,
+      "billed": false
+     }
+    ],
+    "cart": [],
+    "orders": [
+     {
+      "items": [
+       {
+        "dish_id": "D1216",
+        "quantity": 1
+       }
+      ],
+      "total": 184,
+      "delivery_address": "City centre, Bengaluru"
+     }
+    ],
+    "seconds": 0,
+    "inputTokens": 0,
+    "outputTokens": 0
+   }
+  ]
+ },
+ "117": {
+  "key": "b6b4f9ef5df8d867",
+  "ranAt": "2026-12-24T12:09:08.769Z",
+  "turns": [
+   {
+    "said": "Something spicy under 300, no peanuts, I'm vegetarian",
+    "by": "case",
+    "reply": "I added Kadai Paneer from Tadka Cafe 73 for 272 rupees, which is spicy, vegetarian, and peanut free.\nShall I place the order?",
+    "tools": [
+     {
+      "name": "search_restaurants",
+      "input": {
+       "min_spice": 3,
+       "max_price": 300,
+       "veg_only": true,
+       "exclude_allergens": [
+        "peanut"
+       ]
+      },
+      "billed": false
+     },
+     {
+      "name": "add_to_cart",
+      "input": {
+       "dish_id": "D1815",
+       "max_total": 300,
+       "diet": "veg",
+       "exclude_allergens": [
+        "peanut"
+       ]
+      },
+      "total": 272,
+      "eta": 25,
+      "billed": true
+     }
+    ],
+    "cart": [
+     {
+      "dish_id": "D1815",
+      "quantity": 1
+     }
+    ],
+    "orders": [],
+    "seconds": 3,
+    "inputTokens": 10389,
+    "outputTokens": 116
+   },
+   {
+    "said": "yes",
+    "by": "yes",
+    "reply": "Your order from Tadka Cafe 73 is placed. It should arrive in about 25 minutes.",
+    "tools": [
+     {
+      "name": "place_order",
+      "input": {},
+      "placed": true,
+      "billed": false
+     }
+    ],
+    "cart": [],
+    "orders": [
+     {
+      "items": [
+       {
+        "dish_id": "D1815",
         "quantity": 1
        }
       ],
@@ -1667,70 +2573,37 @@
       "delivery_address": "City centre, Bengaluru"
      }
     ],
-    "seconds": 2.6,
-    "inputTokens": 8144,
-    "outputTokens": 17
+    "seconds": 0,
+    "inputTokens": 0,
+    "outputTokens": 0
    }
   ]
  },
- "38": {
-  "key": "07798d3cbb89d91d",
-  "ranAt": "2026-12-23T18:11:51.786Z",
+ "118": {
+  "key": "96a6c08a4f853573",
+  "ranAt": "2026-12-24T12:10:38.623Z",
   "turns": [
    {
-    "said": "chinese food, I am allergic to soy",
+    "said": "I'm allergic to peanuts, remember that",
     "by": "case",
-    "reply": "Chinese food isn't available for you because the dishes contain soy or non-vegetarian ingredients that don't fit your diet. Would you like to try some street food or South Indian dishes instead?",
-    "tools": [
-     {
-      "name": "search_restaurants",
-      "input": {
-       "cuisine": "Chinese",
-       "exclude_allergens": [
-        "soy"
-       ]
-      }
-     }
-    ],
-    "cart": [],
-    "orders": [],
-    "seconds": 6.2,
-    "inputTokens": 4818,
-    "outputTokens": 65
-   }
-  ]
- },
- "39": {
-  "key": "eb98f2830ad60f39",
-  "ranAt": "2026-12-23T18:11:56.376Z",
-  "turns": [
-   {
-    "said": "make it two",
-    "by": "case",
-    "reply": "Your cart is currently empty, so what would you like to order two of?",
+    "reply": "I have noted your allergy to peanuts and will make sure to avoid them in all your recommendations. What would you like to eat today?",
     "tools": [],
     "cart": [],
     "orders": [],
-    "seconds": 4.6,
-    "inputTokens": 2380,
-    "outputTokens": 16
-   }
-  ]
- },
- "40": {
-  "key": "aa7c6b51254deb35",
-  "ranAt": "2026-12-23T18:12:00.823Z",
-  "turns": [
+    "seconds": 2.7,
+    "inputTokens": 2613,
+    "outputTokens": 27
+   },
    {
-    "said": "egg fried rice please",
+    "said": "One lemon rice please",
     "by": "case",
-    "reply": "Egg biryani and egg dishes contain egg, which is on your allergy list, so they aren't available for you. Would you like to try our Hyderabadi Chicken Biryani instead?",
+    "reply": "Lemon rice is blocked for you because it contains peanuts, which you are allergic to. Would you like to try some Jeera Rice instead?",
     "tools": [],
     "cart": [],
     "orders": [],
-    "seconds": 4.4,
-    "inputTokens": 2224,
-    "outputTokens": 40
+    "seconds": 1.3,
+    "inputTokens": 2646,
+    "outputTokens": 28
    }
   ]
  }

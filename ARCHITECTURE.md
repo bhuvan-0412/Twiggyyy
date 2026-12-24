@@ -95,8 +95,27 @@ Using `ORDER_SIM_SPEED` (default `20` simulated minutes per real minute):
 
 The chat UI receives live updates via Server-Sent Events at `GET /api/orders/[id]/events`, which checks the order every 2 seconds, pushes only status changes, and closes after 50 seconds so the browser reconnects cleanly before serverless timeouts.
 
-## Deployment and open questions (`TODO`)
+## How Genie decides to ask or act
 
-- `TODO`: Confirm hosting details (Vercel plan/region, Neon Postgres tier/region, production `ORDER_SIM_SPEED`).
-- `TODO`: Confirm which AI provider and model will be used in production (`GOOGLE_GENERATIVE_AI_API_KEY`, `GROQ_API_KEY`, or `OPENROUTER_API_KEY`).
-- `TODO`: Confirm whether `src/components/genie.tsx` or any streaming timeout settings need documentation notes after live testing.
+- **It acts** when the request gives it anything to search with: a dish, cuisine, spice level, price, diet or meal. It picks the best match and shows a bill in the same reply. Acting is cheap and safe, because nothing is ordered until the customer says yes.
+- **It asks one short question** when there is nothing to go on ("something nice"), or when a follow-up has nothing to refer to ("make it two" with an empty cart).
+- **It never asks** about diet, allergies or city, because it already has them.
+- **Code asks the question that matters.** "Shall I place the order?" is added by code whenever a bill is on screen, so a yes can't mean anything else.
+
+The first three rules are instructions to the model (`src/server/agent/prompt.ts`), measured by the evaluation. The last is code.
+
+## Voice and suggestions
+
+- **Voice (`src/components/voice.ts`):** The browser turns speech into text and reads replies aloud, so there is no extra AI cost. A spoken message goes through the same path as a typed one, including the plain-yes check. The dishes and total are read out before the final question, for customers who aren't looking at the screen. The microphone button appears only in browsers that support speech recognition.
+- **Suggestions by time of day (`src/components/suggestions.ts`):** The start screen suggests dishes that suit the time in India, using only dishes this customer can order in their city.
+- **Tapping a dish** sends a normal message to Genie ("Masala Dosa please"), so taps go through the same search, checks and bill as typed requests.
+- **Photos (`public/dishes`):** The dataset has none, so each type of dish has one free-licence photo from Wikimedia Commons with its background removed. Credits are on the `/credits` page, and a test checks that every dish has a photo and a credit.
+
+## Model and time limits
+
+- Genie uses `gemini-3.5-flash-lite` unless `GENIE_MODEL` or another provider's key is set (`src/server/agent/model.ts`).
+- Each AI call may take 30 seconds and each reply 50 seconds, just under the 60 seconds the chat route allows. After that, the customer sees a message and the cart is kept.
+
+## Deployment (`TODO`)
+
+- `TODO`: Add the hosting details once live. The plan is Vercel for the app and Neon for Postgres, with the default `ORDER_SIM_SPEED` of 20.

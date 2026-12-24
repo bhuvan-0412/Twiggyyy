@@ -28,6 +28,7 @@ export const searchOutput = z.object({
   city: z.string(),
   total_restaurants: z.number(),
   restaurants: z.array(restaurant.extend({ matching_dish_count: z.number(), matching_dishes: z.array(dish) })),
+  closed_restaurants: z.array(z.string()).describe("Restaurants matching restaurant_name that are closed and can't take orders."),
   hidden_unsafe_dishes: z.number().describe("Matches left out because they break the user's diet or allergies."),
 });
 

@@ -10,6 +10,16 @@ For how the parts fit together and where each safety rule is enforced, see [ARCH
 - **MCP server endpoint:** `TODO` (will be `https://<live-address>/mcp`)
 - **Test token endpoint:** `TODO` (will be `https://<live-address>/api/eval/token`)
 
+## What it can do
+
+- Order in plain words, in English, Hinglish or Hindi: "Bhai kuch spicy veg khana order karo, 300 ke andar".
+- Change an order as you talk: "make it two", "swap it for something less spicy", "my usual".
+- Tap a dish instead of typing: the start screen shows only what you can order in your city, filtered by your diet and allergies.
+- **Order by voice:** tap the microphone, speak, and Genie answers aloud. This needs a browser with speech recognition, such as Chrome or Edge. The browser may send the audio to its own speech service.
+- Suggest dishes that suit the time of day and that you can actually eat.
+- Follow an order live in the chat or on the Orders page, from placed to delivered.
+- Work with other AI assistants over MCP.
+
 ## Install and run locally
 
 Requires **Node.js 22 or newer**.
@@ -71,6 +81,13 @@ npm run evals -- --ids 1,6    # Re-run specific case IDs
 npm run evals -- --report     # Re-score saved results without calling the AI
 ```
 
+### Deploy (Vercel and Neon)
+
+1. Create a Neon database and copy its connection string.
+2. Put it in `.env` as `DATABASE_URL`, then run `npm run db:setup` once to create the tables and load the dataset.
+3. Import the repository in Vercel, and add `DATABASE_URL` and `GOOGLE_GENERATIVE_AI_API_KEY` as environment variables.
+4. Deploy, then check that `/api/eval/token` returns a token and `/mcp` lists eight tools.
+
 ## How to get a test token
 
 ### Option 1: Evaluation token endpoint (no signup required)
@@ -110,7 +127,7 @@ The same token is available by calling `POST /api/auth/mcp-token` with their ses
 
 | Tool | What it does |
 | --- | --- |
-| `search_restaurants` | Finds open restaurants in the user's city with matching dishes, hiding dishes that break the user's diet or allergies. |
+| `search_restaurants` | Finds open restaurants in the user's city with matching dishes, hiding dishes that break the user's diet or allergies. Says so if the restaurant asked for is closed. |
 | `get_menu` | Returns a restaurant's full menu and marks each dish with `can_order` and `blocked_reason`. |
 | `add_to_cart` | Adds a dish, changes a quantity (`mode: "set"`), or removes a dish (`mode: "set"`, `quantity: 0`). Optional `exclude_allergens` and `diet` add limits for the whole order, and `max_total` refuses a dish that would make the cart cost more. |
 | `view_cart` | Shows the current cart, total, estimated delivery time, and any safety problems after a profile change. |
@@ -172,39 +189,35 @@ Authorization: Bearer <token>
 
 ## Evaluation results
 
-> These numbers are from an earlier version (commit `c0319c2`) and will be replaced by a complete run of the current code (`TODO`).
+`npm run evals` runs all **40** organiser requests plus **18** harder cases of our own ([`evals/extra-cases.json`](./evals/extra-cases.json)): allergen, diet and budget traps, closed restaurants, menu descriptions with hidden instructions, multi-turn changes and Hinglish. Each case runs end to end through the real agent and MCP server as a new user. Results are checked against the dataset by code, not by an AI.
 
-All **40 of 40** organiser sample requests in `dataset/raw/twiggy_genie_v1/intents.json` have been run on **2026-12-23** using `gemini-3.5-flash-lite` (see [`evals/results/gemini-3.5-flash-lite.md`](./evals/results/gemini-3.5-flash-lite.md) and [`evals/results/before-fixes/gemini-3.5-flash-lite.md`](./evals/results/before-fixes/gemini-3.5-flash-lite.md)). The 18 extra multi-turn and trap cases in [`evals/extra-cases.json`](./evals/extra-cases.json) have not been run yet (`TODO`).
-
-| Measure | Before fixes (40 of 40) | After fixes (40 of 40) |
+| Measure | First run, 23 Dec (40 cases) | Final code, 24 Dec (58 cases) |
 | --- | --- | --- |
-| Task success | 32 of 40 (80%) | 39 of 40 (98%) |
-| Constraint violations | 0 | 0 |
-| Average tool calls per request | 2.3 | 2.0 |
-| Time per reply | 10.6 s avg, 25.4 s p95 | 9.2 s avg, 20.7 s p95 |
-| Time per request (all replies) | 14.3 s avg | 13.1 s avg |
-| AI cost per request | $0.00305 | $0.00344 |
-| AI cost (whole run) | $0.1218 (3,79,903 in, 3,134 out) | $0.1375 (4,34,382 in, 2,873 out) |
-| Tool calls refused by our code | 0 | 0 |
+| Task success | 32 of 40 (80%) | **57 of 58 (98%)** |
+| Constraint violations | 0 | **0** |
+| Average tool calls per request | 2.3 | 1.7 |
+| Time per reply | 10.6 s average, 25.4 s p95 | 2.6 s average, 7.0 s p95 |
+| Time per request (all replies) | 14.3 s average | 4.0 s average |
+| AI cost per request | $0.00305 | $0.00224 |
+| AI cost, whole run | $0.1218 | $0.1300 (4,05,154 tokens in, 3,397 out) |
 
-Costs use standard paid rates ($0.30/M input, $2.50/M output from `https://ai.google.dev/gemini-api/docs/pricing`), even if the run used a free plan. Times exclude waiting for provider rate limits.
+The model is `gemini-3.5-flash-lite`. Costs use standard paid prices ($0.30 in, $2.50 out per million tokens), even though the run used the free plan. Times leave out waiting for rate limits. Every reply is in the [full report](./evals/results/gemini-3.5-flash-lite.md), and the [first run](./evals/results/before-fixes/gemini-3.5-flash-lite.md) is kept for comparison.
 
-### Failed case after fixes
+**The one failure (#25, "make it two" with an empty cart):** Genie replied "Please tell me which dish you would like to have two of." That is a statement, and the case needs a question. We left it as a failure.
 
-- **#7** (`a vegetarian dinner without dairy under 350`, veg, Bengaluru, no dairy): **Fail — Gave an empty reply** (4 tool calls, 27.6 s). The order itself (`D0018`, ₹343) was placed safely with 0 violations, but after `place_order` returned, the model produced no text reply.
+**One case was run twice (#118):** the first time, Google's service was overloaded and cut the reply short. It passed when we ran it again.
 
-### Failures we fixed (from 32/40 to 39/40)
+### A failure we fixed
 
-- **What happened (before fixes):** Five egg-allergy requests (#12, #19, #26, #33, #40: `"egg fried rice please"`) failed because Genie offered `"chicken fried rice"`, a dish nobody in the dataset sells. Three Jain gluten-free requests (#9, #23, #30: `"jain food, gluten free"`) failed because Genie listed options instead of picking a dish and showing a bill.
-- **Why:** The model did not know the full list of dishes actually available (or blocked) in the customer's city, and the prompt allowed it to list options instead of committing to a match and previewing it.
-- **What we changed (commit `c0319c2`):** Added `dishesInCity` in `src/server/catalog.ts` and passed `dishes_they_can_order` and `dishes_blocked_for_them` into Genie's prompt context (`src/server/agent/prompt.ts`). Updated the prompt so Genie picks a match, adds it, and shows the bill in one reply, and never names a dish outside that list or tool results. Also added a per-step reply timeout in `src/server/agent/genie.ts` that surfaces a visible message on abort, and updated `evals/score.ts` to catch fabricated dishes in refusals.
+- **What happened:** In the first run, all five egg-allergy requests ("egg fried rice please") failed. Genie correctly refused the egg dish, but offered "chicken fried rice", which nobody in the dataset sells.
+- **Why:** The model didn't know which dishes exist, so it guessed a likely one.
+- **What we changed:** Code now gives the model the full list of dishes this customer can order today, and the ones that are blocked with the reason (`dishesInCity` in `src/server/catalog.ts`). The scorer also fails any reply that offers a dish nobody sells. All five cases now pass.
+
+The scorer needed fixing too. It once passed "I couldn't find Spice Junction 13" when that restaurant was only closed. It now fails such replies, and the search tool reports closed restaurants so Genie can say so.
 
 ## Known limits
 
-- **Evaluation note:** The saved `gemini-3.5-flash-lite` results above are from commit `c0319c2`. Commit `ca9204f` subsequently moved order placement and automatic bill previews out of the AI model into server code, so re-running `npm run evals` (including `evals/extra-cases.json`) will refresh those figures.
-- **Typecheck & tests:** `npm run typecheck`, `npm test` (`205/205` tests) and `npm run build` all pass. On a slow computer, `tests/mcp.test.ts` can hit its 30 s startup limit when several test databases start together; run it alone with `npx vitest run tests/mcp.test.ts`.
-- **Extra test cases pending:** All 40 organiser intents have been scored, but the 18 extra multi-turn and trap cases in `evals/extra-cases.json` have not yet been run through `npm run evals`.
-- **Empty reply after an order (fixed since the run above):** Request #7 placed its order safely but the AI wrote nothing. Since commit `ca9204f`, code writes the message after an order is placed, so this no longer depends on the AI.
+- **Typecheck & tests:** `npm run typecheck`, `npm test` (`216/216` tests) and `npm run build` all pass. On a slow computer, `tests/mcp.test.ts` can hit its 30 s startup limit when several test databases start together; run it alone with `npx vitest run tests/mcp.test.ts`.
 - **Limits given in chat:** Code reads allergies, diet and price limits from chat messages with word patterns, in English, Hinglish and some Hindi. An unusual phrasing can be missed, and then only the AI applies it. Saving an allergy in the profile is always the safest.
 - **Other AI assistants:** The server can require a valid confirmation ID, but it can't see whether another assistant really asked its user. It also only knows limits from that chat if the assistant sends them. In Genie, code checks both.
 - **Saved budget:** Going over the usual budget shows a warning but doesn't block the order. Only totals above ₹2,000 need a second yes.

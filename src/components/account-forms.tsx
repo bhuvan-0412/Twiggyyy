@@ -5,6 +5,8 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { ALLERGENS, CITIES, DEFAULT_BUDGET, type Allergen, type City, type Diet } from "@/server/domain";
 import { api } from "./api";
 import { Connect } from "./connect";
+import { AppHeader } from "./app-header";
+import { Food } from "./food";
 
 const DIET_LABELS: Record<Diet, string> = { veg: "Vegetarian", jain: "Jain", eggetarian: "Eggetarian", nonveg: "Non-vegetarian" };
 const ALLERGEN_LABELS: Record<Allergen, string> = {
@@ -31,13 +33,32 @@ function useSubmit(send: (form: FormData) => Promise<unknown>) {
 }
 
 function Shell({ title, intro, children }: { title: string; intro: string; children: ReactNode }) {
-  return <main className="account"><p className="brand">Twiggy Genie</p><h1>{title}</h1><p className="muted">{intro}</p>{children}</main>;
+  return (
+    <main className="account">
+      <div className="account-art" aria-hidden="true"><Food dish="Veg Thali" /></div>
+      <div className="panel account-form"><Link href="/" className="brand">Twiggy Genie</Link><h1>{title}</h1><p className="muted">{intro}</p>{children}</div>
+    </main>
+  );
+}
+
+const SAFETY = "Genie never adds food that breaks your diet or contains your allergens, even if you forget to mention them.";
+
+/** The profile page has the main menu, so it doesn't use the log-in layout. */
+function ProfileShell({ city, children }: { city: string; children: ReactNode }) {
+  const logOut = async () => { await api("/api/auth/logout", "POST").catch(() => {}); window.location.assign("/"); };
+  return (
+    <div className="page">
+      <AppHeader city={city} />
+      <main className="panel account-form"><h1>Your profile</h1><p className="muted">{SAFETY}</p>{children}
+        <button className="secondary" onClick={logOut}>Log out</button></main>
+    </div>
+  );
 }
 
 export function LoginForm() {
   const { error, busy, submit } = useSubmit((form) => api("/api/auth/login", "POST", Object.fromEntries(form)));
   return (
-    <Shell title="Log in" intro="Tell Genie what you feel like eating, and it does the rest.">
+    <Shell title="Welcome back" intro="Log in and tell Genie what you feel like eating.">
       <form onSubmit={submit} className="form">
         <label>Email<input name="email" type="email" autoComplete="email" required /></label>
         <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
@@ -57,9 +78,7 @@ export function ProfileForm({ profile }: { profile?: Profile }) {
     const body = { ...Object.fromEntries(form), allergens: form.getAll("allergens"), budget: Number(form.get("budget")) };
     return profile ? api("/api/profile", "PATCH", body) : api("/api/auth/signup", "POST", body);
   });
-  return (
-    <Shell title={profile ? "Your profile" : "Create your account"}
-      intro="Genie never adds food that breaks your diet or contains your allergens, even if you forget to mention them.">
+  const form = (
       <form onSubmit={submit} className="form">
         <label>Name<input name="name" autoComplete="name" maxLength={80} defaultValue={profile?.name} required /></label>
         {!profile && <>
@@ -84,8 +103,12 @@ export function ProfileForm({ profile }: { profile?: Profile }) {
         {error && <p className="error" role="alert">{error}</p>}
         <button className="primary" disabled={busy}>{busy ? "Saving…" : profile ? "Save changes" : "Create account"}</button>
       </form>
-      {profile && <Connect />}
-      <p className="muted">{profile ? <Link href="/">Back to Genie</Link> : <>Already have an account? <Link href="/login">Log in</Link></>}</p>
+  );
+  if (profile) return <ProfileShell city={profile.city}>{form}<Connect /></ProfileShell>;
+  return (
+    <Shell title="Create your account" intro={SAFETY}>
+      {form}
+      <p className="muted">Already have an account? <Link href="/login">Log in</Link></p>
     </Shell>
   );
 }
