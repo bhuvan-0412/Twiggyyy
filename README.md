@@ -168,7 +168,7 @@ Configure a Streamable HTTP MCP server pointing at `https://LIVE-ADDRESS/mcp` wi
 Authorization: Bearer <token>
 ```
 
-> Verified locally against `http://localhost:3000/mcp` using both `curl` + `npx @modelcontextprotocol/inspector --cli` (`0` schema portability errors, all 8 tools listed) and `@modelcontextprotocol/client` (all 12 safety and workflow checks passed). Re-run against the deployed `LIVE-ADDRESS` once live (`TODO`).
+> Verified locally against `http://localhost:3000/mcp` (including commit `d33990d`) using both `curl` + `npx @modelcontextprotocol/inspector --cli` (`0` schema portability errors, all 8 tools listed) and `@modelcontextprotocol/client` (all 12 safety and workflow checks passed, plus order-level `exclude_allergens`, `diet`, and `max_total` enforcement). Re-run against the deployed `LIVE-ADDRESS` once live (`TODO`).
 
 ## Evaluation results
 
@@ -201,7 +201,7 @@ Costs use standard paid rates ($0.30/M input, $2.50/M output from `https://ai.go
 
 ## Known limits
 
-- **Evaluation note:** The saved `gemini-3.5-flash-lite` results above are from commit `c0319c2`. Commit `ca9204f` subsequently moved order placement and automatic bill previews out of the AI model into server code, so re-running `npm run evals` (including `evals/extra-cases.json`) will refresh those figures.
+- **Evaluation note:** The saved `gemini-3.5-flash-lite` results above are from commit `c0319c2`. Commits `ca9204f` and `d33990d` subsequently moved order placement and automatic bill previews out of the AI model into server code, added chat-level limit enforcement, and added usage rate limits, so re-running `npm run evals` (including `evals/extra-cases.json`) will refresh those figures.
 - **Typecheck & tests:** `npm run typecheck`, `npm test` (`205/205` tests) and `npm run build` all pass. On a slow computer, `tests/mcp.test.ts` can hit its 30 s startup limit when several test databases start together; run it alone with `npx vitest run tests/mcp.test.ts`.
 - **Extra test cases pending:** All 40 organiser intents have been scored, but the 18 extra multi-turn and trap cases in `evals/extra-cases.json` have not yet been run through `npm run evals`.
 - **Empty reply after an order (fixed since the run above):** Request #7 placed its order safely but the AI wrote nothing. Since commit `ca9204f`, code writes the message after an order is placed, so this no longer depends on the AI.

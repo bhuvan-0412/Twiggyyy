@@ -17,7 +17,7 @@ Note: Inside the Genie web app, the AI agent connects to the MCP server using re
 
 ## What each part does
 
-- **Web UI (`src/components/`, `src/app/`):** Provides signup, login, profile editing (diet, allergens, city, address, budget), the Genie chat interface, live cart panel, visible tool activity, bill confirmation card, and live order tracking cards.
+- **Web UI (`src/components/`, `src/app/`):** Provides signup, login, profile editing (diet, allergens, city, address, budget), MCP token creation with Claude Code and Cursor setup snippets (`connect.tsx`), the Genie chat interface, live cart panel, visible tool activity, bill confirmation card, and live order tracking cards.
 - **AI agent (`src/server/agent/`):** Loads the user's conversation from Postgres, fetches the user's city-level available and blocked dish list via `dishesInCity` (`catalog.ts`), detects reply language (`language.ts`), checks whether the user's latest message is a plain yes (`approval.ts`), sends compact tool summaries (`summaries.ts`) to keep token use low, enforces a reply timeout (`30_000` ms per AI call and `50_000` ms in total, converting silent aborts into a visible error message), hides `place_order` completely from the model (`tools.ts`), and uses deterministic code-written replies (`replies.ts`) for order confirmation, placement, ₹2,000 re-confirmation, and empty-cart corrections.
 - **MCP server (`src/server/mcp/`):** Exposes the 8 ordering tools (`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`) with Zod-validated input and output schemas. Requests require a bearer token (`Authorization: Bearer <token>`) and are bound strictly to that single user.
 - **Commerce services (`src/server/`):** Hold all business logic and safety enforcement—`auth.ts`, `safety.ts`, `catalog.ts`, `cart.ts`, `orders.ts`, `geo.ts`, `simulator.ts`, and `validation.ts`. REST routes under `src/app/api/` call the same services as the MCP tools.
@@ -61,6 +61,7 @@ Why does the confirmation ID live in code? An AI can make mistakes or be tricked
 | Cross-user data isolation | `src/server/auth.ts`, `src/server/mcp/handler.ts`, `src/server/orders.ts`, `src/server/cart.ts` | Every query scopes by authenticated `user.id`. Accessing another user's order returns `ORDER_NOT_FOUND` (404), identical to a non-existent order. MCP accepts only bearer tokens, never session cookies. |
 | Account & token security | `src/server/auth.ts` | Passwords hashed with `scrypt` (`N=2^15`, `r=8`, `p=1`) and compared via `timingSafeEqual`. Unknown emails perform dummy derivation to avoid timing leaks. Tokens (`twg_...`) are stored only as SHA-256 hashes. Login locks out after 10 failures in 15 minutes (`TOO_MANY_ATTEMPTS`). |
 | Unknown allergens rejected | `src/server/validation.ts` (`allergens`) | Rejects unsupported allergens with HTTP 400 instead of silently ignoring them. |
+| HTTP security headers | `next.config.ts` (`headers`) | Sends `Content-Security-Policy` (`frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`, `object-src 'none'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Strict-Transport-Security`. |
 
 ## How prompt injections are handled
 
