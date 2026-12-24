@@ -109,8 +109,17 @@ The first three rules are instructions to the model (`src/server/agent/prompt.ts
 
 - **Voice (`src/components/voice.ts`):** The browser turns speech into text and reads replies aloud, so there is no extra AI cost. A spoken message goes through the same path as a typed one, including the plain-yes check. The dishes and total are read out before the final question, for customers who aren't looking at the screen. The microphone button appears only in browsers that support speech recognition.
 - **Suggestions by time of day (`src/components/suggestions.ts`):** The start screen suggests dishes that suit the time in India, using only dishes this customer can order in their city.
-- **Tapping a dish** sends a normal message to Genie ("Masala Dosa please"), so taps go through the same search, checks and bill as typed requests.
-- **Photos (`public/dishes`):** The dataset has none, so each type of dish has one free-licence photo from Wikimedia Commons with its background removed. Credits are on the `/credits` page, and a test checks that every dish has a photo and a credit.
+- **Browsing (`src/components/browse.ts`, `home.tsx`, `restaurant.tsx`):** The start screen lists the restaurants in the customer's city with ratings, delivery times and prices, counting only dishes they can order. A restaurant's menu shows blocked dishes apart, with the reason. "Add" uses the same `addToCart` service as Genie and MCP, so the same checks apply, and "Review order" asks Genie for the bill, so there is still only one way to order.
+- **Photos (`public/dishes`):** The dataset has none, so each type of dish has one free-licence photo from Wikimedia Commons, cropped and brightened. They show the type of dish, not that restaurant's plate. Credits are on the `/credits` page, and a test checks that every dish has a photo and a credit.
+
+## Replies that code completes
+
+The model writes the reply, but code adds what must not be forgotten (`src/server/agent/genie.ts`, `replies.ts`):
+
+- **Allergies without data:** The dataset tracks seven allergens. If someone says they are allergic to anything else, such as sesame, code adds that Genie can't check for it, then and on every later bill.
+- **Several dishes at once:** Code finds the dishes named in the message and tells the model which restaurants sell them all. If one is still missing from the cart and the reply doesn't mention it, code says so.
+- **Failed replies (`history.ts`):** A message whose reply broke off is hidden from the model afterwards, so it isn't answered by mistake later. "Try again" repeats it. Limits are still read from it, so an allergy in it is never lost.
+- **Missing questions:** If the model asks for details without a question, code adds one.
 
 ## Model, streaming and time limits
 

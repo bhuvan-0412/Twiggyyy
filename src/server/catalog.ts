@@ -147,17 +147,21 @@ export async function getMenu(db: Db, user: User, restaurantId: string) {
 /** Every kind of dish sold in the user's city: those they can order, with the lowest price, and those they can't, with the reason. */
 export async function dishesInCity(db: Db, user: User, limits: { allergens: Allergen[]; diet?: Diet } = { allergens: [] }) {
   const eater: Eater = { diet: user.diet, allergens: [...user.allergens, ...limits.allergens], orderDiet: limits.diet };
-  const rows = await db.select({ dish: dishes }).from(dishes)
+  const rows = await db.select({ dish: dishes, restaurant: restaurants.name }).from(dishes)
     .innerJoin(restaurants, eq(restaurants.id, dishes.restaurantId))
     .where(and(eq(restaurants.city, user.city), eq(restaurants.isOpen, true))).orderBy(asc(dishes.name));
   const available = new Map<string, number>();
   const blocked = new Map<string, string>();
-  for (const { dish } of rows) {
+  /** What each restaurant can sell this customer. */
+  const sellers = new Map<string, { id: string; name: string; kinds: Set<string> }>();
+  for (const { dish, restaurant } of rows) {
     const name = dish.name.replace(/ \(.*$/, ""); // "Masala Dosa (Large)" is a Masala Dosa.
     const block = findBlock(eater, dish);
-    if (block) blocked.set(name, block.reason);
-    else available.set(name, Math.min(dish.price, available.get(name) ?? Infinity));
+    if (block) { blocked.set(name, block.reason); continue; }
+    available.set(name, Math.min(dish.price, available.get(name) ?? Infinity));
+    const seller = sellers.get(dish.restaurantId) ?? { id: dish.restaurantId, name: restaurant, kinds: new Set() };
+    sellers.set(dish.restaurantId, { ...seller, kinds: seller.kinds.add(name) });
   }
   for (const name of available.keys()) blocked.delete(name);
-  return { available, blocked };
+  return { available, blocked, sellers: [...sellers.values()] };
 }

@@ -77,6 +77,16 @@ console.error = (error: unknown) => {
   lastError ||= [message ?? String(error), responseBody].filter(Boolean).join(" ").slice(0, 600);
 };
 
+/** On Windows another program, such as a virus scanner, can hold the file for a moment. */
+async function save(text: string) {
+  for (let tries = 1; ; tries++) {
+    try { return writeFileSync(`${out}.json`, text); } catch (error) {
+      if (tries === 10) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 300 * tries));
+    }
+  }
+}
+
 /** Runs one request like a real customer would, approving any bill it is shown. Returns null if the quota ran out. */
 async function runCase(db: Db, c: Case): Promise<Turn[] | null> {
   const { user, token } = await createEvalUser(db, evalProfileSchema.parse(c.profile));
@@ -141,7 +151,7 @@ if (!options.report) {
     const turns = await runCase(db, c);
     if (!turns) { console.log(`\nStopped at request ${c.id}. ${quotaMessage}\nFinished requests are saved. Run the same command to carry on.\n`); break; }
     saved[c.id] = { key: keyOf(c), ranAt: new Date().toISOString(), turns };
-    writeFileSync(`${out}.json`, `${JSON.stringify(saved, null, 1)}\n`);
+    await save(`${JSON.stringify(saved, null, 1)}\n`);
     const { pass, failures, violations } = score(c, turns);
     console.log(`${pass ? "PASS" : "FAIL"} ${c.id} ${turnsOf(c).join(" / ")}${pass ? "" : ` -> ${[...violations, ...failures].join("; ")}`}`);
   }

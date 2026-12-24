@@ -2,26 +2,29 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, isToolUIPart, getToolName, type UIMessage } from "ai";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { Allergen, Diet } from "@/server/domain";
-import { api, rupees, type Cart, type Order } from "./api";
+import { api, errorCode, rupees, type Cart, type Order } from "./api";
 import { AppHeader } from "./app-header";
 import { CartPanel } from "./cart-panel";
-import { HomeScreen, type MenuDish } from "./home";
+import type { RestaurantCard } from "./browse";
+import { HomeScreen } from "./home";
 import { Icon } from "./icons";
+import { RestaurantScreen } from "./restaurant";
 import type { suggestionsFor } from "./suggestions";
 import { speak, stopSpeaking, useVoice, type VoiceLanguage } from "./voice";
 import { BillCard, OrderCard, SecondConfirmCard, type Bill as BillOutput } from "./order-cards";
 
-type Props = { name: string; diet: Diet; allergens: Allergen[]; city: string; initialMessages: UIMessage[]; initialCart: Cart; suggestions: ReturnType<typeof suggestionsFor>; menu: MenuDish[] };
+type Props = { name: string; diet: Diet; allergens: Allergen[]; city: string; initialMessages: UIMessage[]; initialCart: Cart; suggestions: ReturnType<typeof suggestionsFor>; restaurants: RestaurantCard[] };
 type Output = Record<string, unknown> & { error?: { message: string } };
 
-const SAFE_NAMES: Record<Diet, string> = { veg: "Vegetarian", jain: "Jain-friendly", eggetarian: "Eggetarian", nonveg: "Open now" };
+const SAFE_NAMES: Record<Diet, string> = { veg: "Vegetarian", jain: "Jain-friendly", eggetarian: "Eggetarian", nonveg: "" };
 
 /** What we checked for this customer, in a few words. */
 function safetyLine(diet: Diet, allergens: Allergen[]) {
   const checks = [...(diet === "nonveg" ? [] : [SAFE_NAMES[diet]]), ...allergens.map((a) => `no ${a.replaceAll("_", " ")}`)];
-  return checks.join(", ") || "From restaurants open now";
+  return checks.join(", ") || "Nothing to avoid";
 }
 
 // The server keeps the conversation, so only the new message is sent.
@@ -32,7 +35,7 @@ const transport = new DefaultChatTransport({
   }),
 });
 
-export function Genie({ name, diet, allergens, city, initialMessages, initialCart, suggestions, menu }: Props) {
+export function Genie({ name, diet, allergens, city, initialMessages, initialCart, suggestions, restaurants }: Props) {
   const { messages, sendMessage, setMessages, status, error } = useChat({ messages: initialMessages, transport });
   const [cart, setCart] = useState(initialCart);
   const [cartError, setCartError] = useState("");
@@ -43,9 +46,20 @@ export function Genie({ name, diet, allergens, city, initialMessages, initialCar
   const [atHome, setAtHome] = useState(initialMessages.length === 0);
   const busy = status === "submitted" || status === "streaming";
 
+  // The restaurant being viewed is in the address, so the browser's Back button closes it.
+  const restaurantId = useSearchParams().get("restaurant");
+  const openRestaurant = (id: string) => { setCartError(""); window.history.pushState(null, "", `/?restaurant=${id}`); main.current?.scrollTo(0, 0); };
+  const closeRestaurant = () => window.history.pushState(null, "", "/");
+  const main = useRef<HTMLDivElement>(null);
+  const homeScroll = useRef(0);
+  const swapDialog = useRef<HTMLDialogElement>(null);
+  const [swap, setSwap] = useState<{ dish_id: string; quantity: number }>();
+
   const refreshCart = useCallback(() => { api<Cart>("/api/cart").then(setCart).catch(() => {}); }, []);
   // Every finished tool call may have changed the cart.
   const finishedTools = messages.reduce((n, m) => n + m.parts.filter((p) => isToolUIPart(p) && p.state === "output-available").length, 0);
+  // Back on the start screen, return to where they were in the list.
+  useEffect(() => { if (restaurantId === null) main.current?.scrollTo(0, homeScroll.current); }, [restaurantId]);
   useEffect(refreshCart, [finishedTools, refreshCart]);
   useEffect(() => { if (!atHome) end.current?.scrollIntoView({ block: "end" }); }, [messages, status, atHome]);
 
@@ -77,7 +91,15 @@ export function Genie({ name, diet, allergens, city, initialMessages, initialCar
   const changeQuantity = async (dish_id: string, quantity: number) => {
     setCartError("");
     try { setCart(await api<Cart>("/api/cart", "POST", { dish_id, quantity, mode: "set" })); }
-    catch (e) { setCartError((e as Error).message); }
+    catch (e) {
+      if (errorCode(e) !== "DIFFERENT_RESTAURANT") return setCartError((e as Error).message);
+      setSwap({ dish_id, quantity });
+      swapDialog.current?.showModal();
+    }
+  };
+  const startNewCart = async () => {
+    swapDialog.current?.close();
+    try { setCart(await api<Cart>("/api/cart", "POST", { ...swap, mode: "set", replace_cart: true })); } catch (e) { setCartError((e as Error).message); }
   };
   const startAgain = async () => { stopSpeaking(); try { await api("/api/chat", "DELETE"); setMessages([]); setAtHome(true); } catch (e) { setCartError((e as Error).message); } };
 
@@ -117,14 +139,18 @@ export function Genie({ name, diet, allergens, city, initialMessages, initialCar
   );
 
   return (
-    <div className="app" data-view={atHome ? "home" : "chat"}>
+    <div className="app" data-view={atHome ? "home" : "chat"} data-cart={count > 0 || undefined}>
       <AppHeader city={city} onHome={() => setAtHome(true)}>{cartButton}</AppHeader>
 
-      <main className="panel main">
-        {atHome ? (
-          <HomeScreen name={name} safety={safety} menu={menu} suggestions={suggestions} disabled={busy} onAsk={send}
-            onContinue={messages.length > 0 ? () => setAtHome(false) : undefined}>{composer}</HomeScreen>
-        ) : <>
+      <main className="main" ref={main}>
+        {atHome ? <>
+          <div className="home" hidden={restaurantId !== null}>
+            <HomeScreen name={name} city={city} safety={safety} restaurants={restaurants} suggestions={suggestions} disabled={busy} onAsk={send}
+              onOpen={(id) => { homeScroll.current = main.current?.scrollTop ?? 0; openRestaurant(id); }}
+              onContinue={messages.length > 0 ? () => setAtHome(false) : undefined}>{composer}</HomeScreen>
+          </div>
+          {restaurantId !== null && <RestaurantScreen key={restaurantId} id={restaurantId} safety={safety} cart={cart} disabled={busy} error={cartError} onQuantity={changeQuantity} onBack={closeRestaurant} />}
+        </> : <div className="panel chat">
           <header className="chat-header">
             <button className="round" aria-label="Back to the start screen" onClick={() => setAtHome(true)}><Icon name="back" /></button>
             <h1>Genie</h1>
@@ -136,17 +162,25 @@ export function Genie({ name, diet, allergens, city, initialMessages, initialCar
               <Message key={m.id} message={m} cart={cart} safety={safety} active={i === messages.length - 1 && !busy} onYes={() => send("Yes, place the order")} onChange={() => field.current?.focus()} />
             ))}
             {waiting && <p className="thinking" role="status">Genie is working on it<i /><i /><i /></p>}
-            {error && <p className="error" role="alert">{friendly(error)}</p>}
+            {error && <div role="alert"><p className="error">{friendly(error)}</p><button type="button" className="link" disabled={busy} onClick={() => send("Try again")}>Try again</button></div>}
             <div ref={end} />
           </div>
           {composer}
-        </>}
+        </div>}
       </main>
 
+      {atHome && count > 0 && (
+        <button className="cart-bar" onClick={() => cartSheet.current?.showModal()}><span>{count} {count === 1 ? "item" : "items"}, <strong className="num">{rupees(cart.total)}</strong></span><span>View cart</span></button>
+      )}
       <aside className="panel cart" aria-label="Your cart"><h2>Your cart</h2>{panel}</aside>
       {/* On phones the cart opens over the page. A click on the backdrop lands on the dialog itself. */}
       <dialog ref={cartSheet} className="cart-sheet" aria-label="Your cart" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
         <div><header><h2>Your cart</h2><button className="round" aria-label="Close the cart" onClick={() => cartSheet.current?.close()}><Icon name="close" /></button></header>{panel}</div>
+      </dialog>
+      <dialog ref={swapDialog} className="ask-dialog panel" aria-labelledby="swap-title">
+        <h2 id="swap-title">Start a new cart?</h2>
+        <p>Your cart has food from {cart.restaurant?.name}. One order can only come from one restaurant.</p>
+        <div className="actions"><button className="primary" onClick={startNewCart}>Start a new cart</button><button className="secondary" onClick={() => swapDialog.current?.close()}>Keep my cart</button></div>
       </dialog>
     </div>
   );

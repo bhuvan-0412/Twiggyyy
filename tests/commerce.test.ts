@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
+import { restaurantCards } from "@/components/browse";
 import { createEvalUser, logIn, publicProfile, signUp, updateProfile, userForToken } from "@/server/auth";
 import { addToCart, viewCart } from "@/server/cart";
 import { getMenu, searchRestaurants } from "@/server/catalog";
@@ -25,6 +26,31 @@ describe("dataset", () => {
   it("loads everything", async () => {
     expect(await db.$count(restaurants)).toBe(120);
     expect(await db.$count(dishes)).toBe(3000);
+  });
+});
+
+describe("restaurant cards on the start screen", () => {
+  it("shows only food the customer can order, with true prices and times", async () => {
+    const user = await makeUser({ diet: "veg", allergens: ["peanut", "dairy"] });
+    const cards = await restaurantCards(db, user);
+    expect(cards.length).toBeGreaterThan(5);
+    for (const card of cards) {
+      const menu = await getMenu(db, user, card.id);
+      const can = menu.dishes.filter((d) => d.can_order);
+      expect(menu.restaurant).toMatchObject({ city: "Bengaluru", is_open: card.isOpen, rating: card.rating });
+      expect(card.from).toBe(Math.min(...can.map((d) => d.price)));
+      expect(card.minutes).toBe(Math.min(...can.map((d) => d.eta_minutes)));
+      expect(new Set(card.dishes.map((d) => d.name))).toEqual(new Set(can.map((d) => d.name.replace(/ \(.*$/, ""))));
+      expect(card.dishes.map((d) => d.name)).toContain(card.cover);
+    }
+  });
+
+  it("puts open restaurants first, best rated first, and varies the photos", async () => {
+    const cards = await restaurantCards(db, await makeUser());
+    const open = cards.filter((c) => c.isOpen);
+    expect(cards.slice(0, open.length)).toEqual(open);
+    expect(open.map((c) => c.rating)).toEqual(open.map((c) => c.rating).sort((a, b) => b - a));
+    expect(new Set(cards.slice(0, 8).map((c) => c.cover)).size).toBe(8);
   });
 });
 

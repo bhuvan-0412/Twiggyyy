@@ -28,7 +28,7 @@ type Actions = { active: boolean; onYes: () => void; onChange: () => void };
 export function BillCard({ bill, safety, active, onYes, onChange }: { bill: Bill; safety: string } & Actions) {
   return (
     <section className="card" aria-label="Your bill">
-      <div className="stage"><Food dish={bill.items[0]?.name ?? ""} /></div>
+      <Food dish={bill.items[0]?.name ?? ""} />
       <div className="card-body">
         <h2>{bill.restaurant.name}</h2>
         <p className="big-price num">{rupees(bill.total)}</p>
@@ -82,9 +82,8 @@ export function OrderCard({ initial }: { initial: Order }) {
   const reached = STEPS.findIndex(([status]) => status === order.status);
   const dish = order.items[0]?.name ?? "";
   return (
-    <section className="order tile" data-ended={ended || undefined} aria-label={`Order from ${order.restaurant.name}`}>
-      <header><FoodIcon dish={dish} /><h2>{order.restaurant.name}</h2><span className="price num">{rupees(order.total)}</span></header>
-      <Food dish={dish} />
+    <section className="order card" data-ended={ended || undefined} aria-label={`Order from ${order.restaurant.name}`}>
+      <header><FoodIcon dish={dish} /><h2>{order.restaurant.name}</h2><strong className="num">{rupees(order.total)}</strong></header>
       <div className="order-end">
         <Lines items={order.items} />
         {!cancelled && <ol className="steps" aria-hidden="true">{STEPS.map(([status], i) => <li key={status} data-reached={i <= reached || undefined} />)}</ol>}

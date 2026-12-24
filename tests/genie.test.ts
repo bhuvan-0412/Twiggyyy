@@ -3,6 +3,7 @@ import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { runTurn, loadChat } from "@/server/agent/genie";
 import { isPlainYes } from "@/server/agent/approval";
+import { dishesAskedTogether } from "@/server/agent/dish-names";
 import { chatLimits } from "@/server/agent/limits";
 import { replyLanguage } from "@/server/agent/language";
 import { createEvalUser } from "@/server/auth";
@@ -39,6 +40,8 @@ function scripted(steps: Step[]) {
   });
 }
 
+const dosa: Step = ["add_to_cart", { dish_id: "D0008" }];
+
 async function newChat(profile: object = {}) {
   const { user, token } = await createEvalUser(db, evalProfileSchema.parse({ diet: "veg", allergens: ["peanut"], city: "Bengaluru", ...profile }));
   const say = async (text: string, ...steps: Step[]) => {
@@ -63,7 +66,6 @@ describe("recognising a yes", () => {
 });
 
 describe("ordering needs the user's yes", () => {
-  const dosa: Step = ["add_to_cart", { dish_id: "D0008" }];
 
   it("shows a bill for every cart change, asks, and orders on a yes without using the AI", async () => {
     const { say, orders, user } = await newChat();
@@ -240,6 +242,90 @@ describe("limits given in the chat", () => {
     expect((await viewCart(db, user)).items).toEqual([]);
     expect((await say("just one then", ["add_to_cart", { dish_id: "D0008" }], "Added.")).last?.bill).toMatchObject({ total: 286 });
     expect((await say("make it two", ["add_to_cart", { dish_id: "D0008", quantity: 2, mode: "set" }], "Done.")).last?.bill).toMatchObject({ total: 572 });
+  });
+});
+
+describe("allergies we have no data on", () => {
+  const read = (...texts: string[]) => chatLimits(texts.map((text, i) => ({ id: String(i), role: "user" as const, parts: [{ type: "text" as const, text }] })));
+
+  it.each<[string, string[], string[]]>([
+    ["I'm allergic to sesame, is this safe?", ["sesame"], []], ["allergic to sesame, get me noodles", ["sesame"], []],
+    ["I'm allergic to peanuts, sesame and mustard. Dosa please", ["sesame", "mustard"], ["peanut"]], ["I have a mustard allergy", ["mustard"], []],
+    ["I am allergic to kiwi please order a dosa", ["kiwi"], []], ["allergies: soy, fish", ["fish"], ["soy"]], ["mujhe til se allergy hai", ["til"], []],
+    ["allergic to durian", ["durian"], []], ["I'm allergic to seafood", ["fish"], ["shellfish"]], ["allergic to paneer", [], ["dairy"]], ["allergic to tree nuts", [], ["tree_nut"]],
+    ["allergic to peanut butter", [], ["peanut"]], ["I'm not allergic to sesame", [], []], ["I'm allergic to nothing", [], []], ["no onion, no butter", [], []],
+    ["I have a severe allergy", [], []], ["is it allergic to this", [], []], ["masala dosa please", [], []], ["allergic to soy, get me a mushroom dish", [], ["soy"]],
+  ])("reads %j", (text, unknown, known) => {
+    expect(read(text).unknownAllergies).toEqual(unknown);
+    expect(read(text).allergens.sort()).toEqual(known.sort());
+  });
+
+  it("warns when it is mentioned and on every later bill, before asking to order", async () => {
+    const { say } = await newChat();
+    const warning = "I can't check for sesame, because restaurants don't list it with us. Please ask the restaurant before you order.";
+    expect((await say("I'm allergic to sesame, is a dosa safe?", "A dosa is a fine choice.")).reply).toBe(`A dosa is a fine choice. ${warning}`);
+    expect((await say("ok a dosa then", dosa, "I added a dosa.")).reply).toBe(`I added a dosa. ${warning} Shall I place the order?`);
+    expect((await say("how long will it take?", "About 50 minutes.")).reply).toBe("About 50 minutes.");
+    expect((await say("I'm not allergic to sesame, one more", dosa, "Done.")).reply).toBe("Done. Shall I place the order?");
+  });
+});
+
+describe("several dishes in one message", () => {
+  const kinds = ["Masala Dosa", "Gulab Jamun", "Veg Hakka Noodles", "Veg Fried Rice", "Egg Fried Rice"];
+  it.each<[string, string[]]>([
+    ["hakka noodles and also gulab jamun", ["Gulab Jamun", "Veg Hakka Noodles"]], ["2 masala dosas, one gulab jamun", ["Gulab Jamun", "Masala Dosa"]],
+    ["egg fried rice please", []], ["swap the masala dosa for gulab jamun", []], ["masala dosa or gulab jamun?", []],
+  ])("hears the dishes in %j", (text, expected) => expect(dishesAskedTogether(text, kinds).sort()).toEqual(expected));
+
+  it("says what was left out, but only when the reply doesn't", async () => {
+    const first = await newChat();
+    const quiet = await first.say("a masala dosa and gulab jamun", dosa, "I added a Masala Dosa.");
+    expect(quiet.reply).toBe("I added a Masala Dosa. This order doesn't include Gulab Jamun. Shall I place the order?");
+    expect(JSON.stringify(quiet.model.doStreamCalls[0]!.prompt)).toContain("restaurants_selling_all_of_them");
+    const honest = await (await newChat()).say("a masala dosa and gulab jamun", dosa, "I added a dosa. They don't sell gulab jamun.");
+    expect(honest.reply).toBe("I added a dosa. They don't sell gulab jamun. Shall I place the order?");
+  });
+});
+
+it("puts a request for details as a question", async () => {
+  const { say } = await newChat();
+  expect((await say("make it two", "Please tell me which dish you would like to have two of.")).reply).toMatch(/two of\. What would you like to eat\?$/);
+  expect((await say("make it two", "Which dish would you like two of?")).reply).toBe("Which dish would you like two of?");
+  expect((await say("thanks", "Let me know when you are hungry again.")).reply).toBe("Let me know when you are hungry again.");
+});
+
+describe("after a reply fails", () => {
+  const failing = () => new MockLanguageModelV4({ doStream: async () => { throw new APICallError({ message: "bad", url: "x", requestBodyValues: {}, statusCode: 400 }); } });
+  const setUp = async () => {
+    const { user, token } = await createEvalUser(db, evalProfileSchema.parse({ diet: "veg", allergens: [], city: "Bengaluru" }));
+    const send = async (text: string, model: MockLanguageModelV4) => {
+      const { stream } = await runTurn({ db, user, token, text, model });
+      for await (const _ of stream);
+      return JSON.stringify(model.doStreamCalls[0]!.prompt.filter((m) => m.role !== "system"));
+    };
+    return { user, send };
+  };
+
+  it("doesn't answer the failed message later, but keeps the allergy in it", async () => {
+    const { user, send } = await setUp();
+    await send("hello there", scripted(["Hi! What would you like?"]));
+    await send("paneer biryani, I'm allergic to peanuts", failing());
+    await send("anything at all", failing());
+    const seen = await send("a masala dosa", scripted(["Sure."]));
+    expect(seen).toContain("hello there");
+    expect(seen).toContain("a masala dosa");
+    expect(seen).not.toMatch(/biryani|anything at all/);
+    expect(chatLimits(await loadChat(db, user.id)).allergens).toEqual(["peanut"]);
+    expect(await send("and a drink?", scripted(["No."]))).not.toMatch(/biryani/);
+  });
+
+  it("does the failed request again when asked to try again", async () => {
+    const { send } = await setUp();
+    await send("a masala dosa", failing());
+    await send("try again", failing());
+    const seen = await send("Try again", scripted(["Sure."]));
+    expect(seen).toContain("a masala dosa");
+    expect(seen).not.toMatch(/try again/i);
   });
 });
 

@@ -26,10 +26,10 @@ export function Welcome() {
             <Link href="/signup" className="primary">Get started</Link>
           </div>
           <div className="hero-tiles">
-            <div className="tile"><span className="price num">₹272</span><Food dish="Kadai Paneer" />
+            <div><span className="price num">₹272</span><Food dish="Kadai Paneer" />
               <ul className="facts"><li><Icon name="clock" />25 min</li><li><Icon name="shield" />No peanut</li></ul></div>
-            <div className="tile"><Food dish="Masala Dosa" /></div>
-            <div className="tile"><Food dish="Gulab Jamun" /></div>
+            <div><Food dish="Masala Dosa" /></div>
+            <div><Food dish="Gulab Jamun" /></div>
           </div>
         </section>
 

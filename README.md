@@ -14,7 +14,7 @@ For how the parts fit together and where each safety rule is enforced, see [ARCH
 
 - Order in plain words, in English, Hinglish or Hindi: "Bhai kuch spicy veg khana order karo, 300 ke andar".
 - Change an order as you talk: "make it two", "swap it for something less spicy", "my usual".
-- Tap a dish instead of typing: the start screen shows only what you can order in your city, filtered by your diet and allergies.
+- Browse instead of typing: restaurants with ratings, delivery times and full menus, filtered by your diet and allergies.
 - **Order by voice:** tap the microphone, speak, and Genie answers aloud. This needs a browser with speech recognition, such as Chrome or Edge. The browser may send the audio to its own speech service.
 - Suggest dishes that suit the time of day and that you can actually eat.
 - Follow an order live in the chat or on the Orders page, from placed to delivered.
@@ -189,23 +189,23 @@ Authorization: Bearer <token>
 
 ## Evaluation results
 
-`npm run evals` runs all **40** organiser requests plus **18** harder cases of our own ([`evals/extra-cases.json`](./evals/extra-cases.json)): allergen, diet and budget traps, closed restaurants, menu descriptions with hidden instructions, multi-turn changes and Hinglish. Each case runs end to end through the real agent and MCP server as a new user. Results are checked against the dataset by code, not by an AI.
+`npm run evals` runs all **40** organiser requests plus **20** harder cases of our own ([`evals/extra-cases.json`](./evals/extra-cases.json)): allergen, diet and budget traps, closed restaurants, menu descriptions with hidden instructions, multi-turn changes and Hinglish. Each case runs end to end through the real agent and MCP server as a new user. Results are checked against the dataset by code, not by an AI.
 
-| Measure | First run, 23 Dec (40 cases) | Final code, 24 Dec (58 cases) |
+| Measure | First run, 23 Dec (40 cases) | Current code, 24 Dec (55 of 60 cases) |
 | --- | --- | --- |
-| Task success | 32 of 40 (80%) | **57 of 58 (98%)** |
+| Task success | 32 of 40 (80%) | **55 of 55 (100%)** |
 | Constraint violations | 0 | **0** |
 | Average tool calls per request | 2.3 | 1.7 |
-| Time per reply | 10.6 s average, 25.4 s p95 | 2.6 s average, 7.0 s p95 |
-| Time per request (all replies) | 14.3 s average | 4.0 s average |
-| AI cost per request | $0.00305 | $0.00224 |
-| AI cost, whole run | $0.1218 | $0.1300 (4,05,154 tokens in, 3,397 out) |
+| Time per reply | 10.6 s average, 25.4 s p95 | 2.5 s average, 6.7 s p95 |
+| Time per request (all replies) | 14.3 s average | 3.7 s average |
+| AI cost per request | $0.00305 | $0.00234 |
+| AI cost, whole run | $0.1218 | $0.1287 (4,01,420 tokens in, 3,316 out) |
+
+**Five cases (#116 to #120) are still to run on the current code**, because Google's free plan stopped at 500 AI calls for the day. `npm run evals` carries on from there.
 
 The model is `gemini-3.5-flash-lite`. Costs use standard paid prices ($0.30 in, $2.50 out per million tokens), even though the run used the free plan. Times leave out waiting for rate limits. Every reply is in the [full report](./evals/results/gemini-3.5-flash-lite.md), and the [first run](./evals/results/before-fixes/gemini-3.5-flash-lite.md) is kept for comparison.
 
-**The one failure (#25, "make it two" with an empty cart):** Genie replied "Please tell me which dish you would like to have two of." That is a statement, and the case needs a question. We left it as a failure.
-
-**One case was run twice (#118):** the first time, Google's service was overloaded and cut the reply short. It passed when we ran it again.
+**An earlier run the same day** scored 57 of 58, with #118 run twice because Google's service was overloaded the first time. The failure was #25, "make it two" with an empty cart: Genie replied "Please tell me which dish you would like to have two of", which isn't a question. Now, if the model asks for details without a question, code adds one.
 
 ### A failure we fixed
 
@@ -217,14 +217,15 @@ The scorer needed fixing too. It once passed "I couldn't find Spice Junction 13"
 
 ## Known limits
 
-- **Typecheck & tests:** `npm run typecheck`, `npm test` (`216/216` tests) and `npm run build` all pass. Separate local checks of commit `d33990d` also passed: `12/12` MCP tool checks and `10/10` extended API, safety, login lockout, prompt-injection and page checks. On a slow computer, `tests/mcp.test.ts` can hit its 30 s startup limit when several test databases start together; run it alone with `npx vitest run tests/mcp.test.ts`.
+- **Typecheck & tests:** `npm run typecheck`, `npm test` (`247/247` tests) and `npm run build` all pass. Separate local checks of commit `d33990d` also passed: `12/12` MCP tool checks and `10/10` extended API, safety, login lockout, prompt-injection and page checks. On a slow computer, `tests/mcp.test.ts` can hit its 30 s startup limit when several test databases start together; run it alone with `npx vitest run tests/mcp.test.ts`.
 - **Limits given in chat:** Code reads allergies, diet and price limits from chat messages with word patterns, in English, Hinglish and some Hindi. An unusual phrasing can be missed, and then only the AI applies it. Saving an allergy in the profile is always the safest.
 - **Other AI assistants:** The server can require a valid confirmation ID, but it can't see whether another assistant really asked its user. It also only knows limits from that chat if the assistant sends them. In Genie, code checks both.
 - **Saved budget:** Going over the usual budget shows a warning but doesn't block the order. Only totals above ₹2,000 need a second yes.
 - **Usage limits:** Genie accepts 12 messages a minute per user and 200 a day per network address. Test tokens are limited to 300 an hour per address, and sign-ups to 30.
-- **Supported allergens:** Only 7 allergens are tracked in the dataset (`peanut`, `tree_nut`, `dairy`, `gluten`, `soy`, `egg`, `shellfish`). Dishes with `null` allergen data are blocked for users with any allergy. Users with severe allergies should always verify with the restaurant.
+- **Supported allergens:** Only 7 allergens are tracked in the dataset (`peanut`, `tree_nut`, `dairy`, `gluten`, `soy`, `egg`, `shellfish`). Dishes with `null` allergen data are blocked for users with any allergy. For any other allergy, such as sesame, Genie warns that it can't check. Users with severe allergies should always verify with the restaurant.
 - **Delivery area & ETA:** Delivery is limited to 6 cities (Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune). Default user coordinates sit at city centre, and custom coordinates must be within 50 km. Travel time uses straight-line distance at 25 km/h rather than live road traffic.
 - **Plain-yes confirmation matching:** In Genie chat, order approval only activates on a plain yes (English, Hinglish, or Hindi keywords without extra unknown words or `?`). Mixed replies like `"yes, but make it two"` do not place the order and prompt Genie to adjust and re-preview instead.
 - **Language detection:** Hinglish detection relies on a curated word list in `src/server/agent/language.ts`, so uncommon Hinglish phrasing may occasionally receive an English reply.
 - **One restaurant per cart:** Adding a dish from a different restaurant requires explicit confirmation (`replace_cart: true`).
+- **Free AI plan:** Google's free plan allows 15 AI calls a minute and 500 a day for the whole site, and one request uses about 2 to 4. Turn on billing before a busy demo.
 - **AI provider rate limits:** Free-tier quotas can pause evaluation runs; `npm run evals` saves each finished case so runs can resume (and detects both Groq `retry-after` headers and Gemini `retryDelay` / `PerDay` bodies).
