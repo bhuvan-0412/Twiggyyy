@@ -96,8 +96,8 @@ Using `ORDER_SIM_SPEED` (default `20` simulated minutes per real minute):
 
 The chat UI receives live updates via Server-Sent Events at `GET /api/orders/[id]/events`, which checks the order every 2 seconds, pushes only status changes, and closes after 50 seconds so the browser reconnects cleanly before serverless timeouts.
 
-## Deployment and open questions (`TODO`)
+## Streaming, timeouts, and deployment (`TODO`)
 
-- `TODO`: Confirm hosting details (Vercel plan/region, Neon Postgres tier/region, production `ORDER_SIM_SPEED`).
-- `TODO`: Confirm which AI provider and model will be used in production (`GOOGLE_GENERATIVE_AI_API_KEY`, `GROQ_API_KEY`, or `OPENROUTER_API_KEY`).
-- `TODO`: Confirm whether `src/components/genie.tsx` or any streaming timeout settings need documentation notes after live testing.
+- **Chat streaming (`src/app/api/chat/route.ts`, `src/server/agent/genie.ts`):** `maxDuration = 60` s, up to `12` tool steps (`MAX_STEPS`), last `12` messages of history (`HISTORY`), `30_000` ms per AI call (`REPLY_TIMEOUT_MS`), and `50_000` ms per turn (`TURN_TIMEOUT_MS`). `consumeSseStream` finishes and saves replies even if the browser disconnects mid-stream.
+- **Order events SSE (`src/app/api/orders/[id]/events/route.ts`):** `maxDuration = 60` s, checks status every `2_000` ms, and closes after `50_000` ms so the browser reconnects cleanly before serverless limits.
+- **Pending deployment choices (`TODO`):** Confirm final hosting region/plan (Vercel, Neon Postgres, production `ORDER_SIM_SPEED`) and production AI provider/model (`GOOGLE_GENERATIVE_AI_API_KEY`, `GROQ_API_KEY`, or `OPENROUTER_API_KEY`) when deploying.
