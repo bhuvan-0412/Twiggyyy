@@ -185,7 +185,7 @@ Configure a Streamable HTTP MCP server pointing at `https://LIVE-ADDRESS/mcp` wi
 Authorization: Bearer <token>
 ```
 
-> Verified locally against `http://localhost:3000/mcp` using both `curl` + `npx @modelcontextprotocol/inspector --cli` (`0` schema portability errors, all 8 tools listed) and `@modelcontextprotocol/client` (all 12 safety and workflow checks passed). Re-run against the deployed `LIVE-ADDRESS` once live (`TODO`).
+> Verified locally against `http://localhost:3000/mcp` (including commit `d33990d`) using both `curl` + `npx @modelcontextprotocol/inspector --cli` (`0` schema portability errors, all 8 tools listed) and `@modelcontextprotocol/client` (all 12 safety and workflow checks passed, plus order-level `exclude_allergens`, `diet`, and `max_total` enforcement). Re-run against the deployed `LIVE-ADDRESS` once live (`TODO`).
 
 ## Evaluation results
 
@@ -217,7 +217,7 @@ The scorer needed fixing too. It once passed "I couldn't find Spice Junction 13"
 
 ## Known limits
 
-- **Typecheck & tests:** `npm run typecheck`, `npm test` (`216/216` tests) and `npm run build` all pass. On a slow computer, `tests/mcp.test.ts` can hit its 30 s startup limit when several test databases start together; run it alone with `npx vitest run tests/mcp.test.ts`.
+- **Typecheck & tests:** `npm run typecheck`, `npm test` (`216/216` tests) and `npm run build` all pass. Separate local checks of commit `d33990d` also passed: `12/12` MCP tool checks and `10/10` extended API, safety, login lockout, prompt-injection and page checks. On a slow computer, `tests/mcp.test.ts` can hit its 30 s startup limit when several test databases start together; run it alone with `npx vitest run tests/mcp.test.ts`.
 - **Limits given in chat:** Code reads allergies, diet and price limits from chat messages with word patterns, in English, Hinglish and some Hindi. An unusual phrasing can be missed, and then only the AI applies it. Saving an allergy in the profile is always the safest.
 - **Other AI assistants:** The server can require a valid confirmation ID, but it can't see whether another assistant really asked its user. It also only knows limits from that chat if the assistant sends them. In Genie, code checks both.
 - **Saved budget:** Going over the usual budget shows a warning but doesn't block the order. Only totals above ₹2,000 need a second yes.
