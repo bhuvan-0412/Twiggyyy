@@ -23,6 +23,49 @@ Note: Inside the Genie web app, the AI agent connects to the MCP server using re
 - **Commerce services (`src/server/`):** Hold all business logic and safety enforcement—`auth.ts`, `safety.ts`, `catalog.ts`, `cart.ts`, `orders.ts`, `geo.ts`, `simulator.ts`, and `validation.ts`. REST routes under `src/app/api/` call the same services as the MCP tools.
 - **Database (`src/server/db/`):** Postgres via Drizzle ORM. Uses `DATABASE_URL` (e.g., Neon) in deployment, or an embedded local PGlite Postgres instance in `.data/postgres` for development. Tables: `users`, `tokens`, `login_failures`, `restaurants`, `dishes`, `carts`, `cart_items`, `orders`, `confirmations`, `rate_limits`, and `chats`.
 
+## Data model
+
+```mermaid
+erDiagram
+    users ||--o{ tokens : "logs in with"
+    users ||--o| carts : has
+    users ||--o{ orders : places
+    users ||--o{ confirmations : "is shown a bill"
+    users ||--o| chats : "talks to Genie"
+    carts ||--o{ cart_items : contains
+    restaurants ||--o{ dishes : sells
+    restaurants ||--o{ carts : "is chosen in"
+    restaurants ||--o{ orders : receives
+    dishes ||--o{ cart_items : "is in"
+```
+
+| Table | What it holds |
+| --- | --- |
+| `users` | Login, diet, allergens, city, address and budget. Test-token users have no email or password. |
+| `tokens` | Login sessions and MCP tokens. Only a hash is stored, with an expiry time. |
+| `restaurants`, `dishes` | The organisers' dataset. A dish whose allergens are `null` counts as unknown, not safe. |
+| `carts`, `cart_items` | One cart per user, from one restaurant, with any limits given for this order only. |
+| `confirmations` | Permission to place one exact cart, once, before it expires. `fingerprint` is a hash of what the user was shown. |
+| `orders` | Dish names and prices as they were when ordered, so later menu changes can't alter an old order. |
+| `chats` | The conversation, kept on the server so the browser can't rewrite it. |
+| `rate_limits`, `login_failures` | Counters for usage limits and login lockout. |
+
+Every user-owned row points to `users` and is deleted with it.
+
+## Trade-offs
+
+| We chose | Instead of | Why, and what it costs |
+| --- | --- | --- |
+| Code places the order after a plain yes | Letting the model call `place_order` | A misread message can't spend money. Mixed replies such as "yes, but make it two" need another step. |
+| The confirmation ID is checked in the database | Telling the model to confirm first | A prompt can be ignored or attacked, but a missing, expired or used ID always fails. It costs one more table. |
+| Order status worked out from the clock | A background worker | It works on serverless hosting and can't fall behind. Restaurants can't change a status by hand. |
+| One Next.js app for the website, API and MCP server | Three services | One deployment and one set of safety rules. The parts can't be scaled separately. |
+| Genie calls our MCP server in-process | A network call to our own address | It is faster, and still uses the same tools and rules as outside assistants. |
+| A small, fast model with checks in code | A larger model | Replies take about 1.4 s and cost little. Code has to catch more slips. |
+| Each AI answer is held until complete | Showing it letter by letter | A backup model can take over cleanly. Text appears a moment later. |
+| Unknown allergens are blocked for anyone with an allergy | Showing them with a warning | Safer, but it hides some dishes that may be fine. |
+| Straight-line distance at 25 km/h | A maps service | Free and repeatable, but it ignores real roads and traffic. |
+
 ## Confirmation steps: from preview to order
 
 Why does the confirmation ID live in code? An AI can make mistakes or be tricked by bad input. By enforcing a server-issued, single-use confirmation ID in code, an order cannot be placed without an exact match to what the user saw and approved.

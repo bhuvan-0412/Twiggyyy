@@ -10,6 +10,35 @@ For how the parts fit together and where each safety rule is enforced, see [ARCH
 - **MCP server endpoint:** `TODO` (will be `https://<live-address>/mcp`)
 - **Test token endpoint:** `TODO` (will be `https://<live-address>/api/eval/token`)
 
+## Test logins
+
+Use these on the live website, or sign up with any email address. They are shared and public, so don't put real details in them.
+
+| Email | Password | Profile |
+| --- | --- | --- |
+| `veg@twiggy.example` | `twiggy-demo-2026` | Vegetarian, peanut allergy, Bengaluru, ₹500 budget |
+| `nonveg@twiggy.example` | `twiggy-demo-2026` | Eats everything, no allergies, Mumbai, ₹800 budget |
+
+`npm run db:setup` creates them. With the local database, sign up instead. For automated tests, use the [test token endpoint](#how-to-get-a-test-token).
+
+## Feature status
+
+| Requirement | Status | Where |
+| --- | --- | --- |
+| M1 Sign-up, login and profile | Done | `src/server/auth.ts`, `src/app/api/profile` |
+| M2 Commerce API: filters, delivery times, menus, carts, order simulator | Done | `src/server/catalog.ts`, `cart.ts`, `orders.ts`, `simulator.ts` |
+| M3 MCP server: 8 tools, typed schemas, a token per user, confirmation IDs | Done | `src/server/mcp`, `/mcp` |
+| M4 Genie: multi-turn changes, one clarifying question, bill and "yes" before ordering | Done | `src/server/agent` |
+| M5 Guardrails in code | Done | `src/server/safety.ts`, `cart.ts`, `orders.ts` |
+| M6 Evaluation script and results | Done: 59 of 60, no violations | `evals`, [results](#evaluation-results) |
+| G1 Streaming chat with visible tool calls | Done. Each sentence appears whole, not letter by letter | `src/components/genie.tsx` |
+| G2 "My usual" from past orders | Done | `src/server/agent/prompt.ts` |
+| G3 Live order tracking in the chat (SSE) | Done | `src/app/api/orders/[id]/events` |
+| Bonus: voice in and out | Done. Tested with synthetic voices | `src/components/voice.ts`, `speak.ts` |
+| Bonus: Hinglish, and Hindi | Done | `src/server/agent/language.ts` |
+| Bonus: suggestions by time of day | Done. Weather isn't used | `src/components/suggestions.ts` |
+| Bonus: group orders | Not built | |
+
 ## What it can do
 
 - Order in plain words, in English, Hinglish or Hindi: "Bhai kuch spicy veg khana order karo, 300 ke andar".
@@ -84,7 +113,7 @@ npm run evals -- --report     # Re-score saved results without calling the AI
 ### Deploy (Vercel and Neon)
 
 1. Create a Neon database and copy its connection string.
-2. Put it in `.env` as `DATABASE_URL`, then run `npm run db:setup` once to create the tables and load the dataset.
+2. Put it in `.env` as `DATABASE_URL`, then run `npm run db:setup` once to create the tables, load the dataset and add the test logins.
 3. Import the repository in Vercel, and add `DATABASE_URL` and `GOOGLE_GENERATIVE_AI_API_KEY` as environment variables.
 4. Deploy, then check that `/api/eval/token` returns a token and `/mcp` lists eight tools.
 
@@ -221,9 +250,26 @@ The model is `gemini-3.5-flash-lite`, without the backup models. Costs use stand
 
 The scorer needed fixing too. It once passed "I couldn't find Spice Junction 13" when that restaurant was only closed. It now fails such replies, and the search tool reports closed restaurants so Genie can say so.
 
+## AI usage log
+
+AI was used in two ways: inside the product, and to build it.
+
+**In the product:** Gemini 3.5 Flash-Lite writes Genie's replies and chooses tools, with Gemini 3.1 Flash-Lite and two Groq models as backups. Whisper on Groq turns speech into text. AI never decides whether food is safe or whether an order may be placed.
+
+**To build it:** Most of the code, tests and documents were written with Claude Code (Claude Opus), directed and tried out by us.
+
+| Part | How AI was used | What we decided or checked |
+| --- | --- | --- |
+| Commerce API, MCP server, Genie | Claude Code wrote the code and tests | Scope, stack and what to leave out (group orders) |
+| Design | Claude Code built it | We chose the direction from several options and our own reference images |
+| Voice | Claude Code built it | We found that it stopped at the first pause, and chose how sending, waiting and volume should work |
+| Reply failures | Claude Code found the causes and fixed them | We reported them from using the app |
+| Evaluation | Claude Code wrote the runner and scorer. Results are scored by code against the dataset, not by an AI | Failures and earlier runs are reported as they happened |
+| Extra test cases, first drafts of the documents, separate checks | `TODO` (teammate: add the tools you used) | |
+
 ## Known limits
 
-- **Typecheck & tests:** `npm run typecheck`, `npm test` (`286/286` tests) and `npm run build` all pass. Separate local checks of commit `d33990d` also passed: `12/12` MCP tool checks and `10/10` extended API, safety, login lockout, prompt-injection and page checks. On a slow computer, `tests/mcp.test.ts` can hit its 30 s startup limit when several test databases start together; run it alone with `npx vitest run tests/mcp.test.ts`.
+- **Typecheck & tests:** `npm run typecheck`, `npm test` (`287/287` tests) and `npm run build` all pass. Separate local checks of commit `d33990d` also passed: `12/12` MCP tool checks and `10/10` extended API, safety, login lockout, prompt-injection and page checks. On a slow computer, `tests/mcp.test.ts` can hit its 30 s startup limit when several test databases start together; run it alone with `npx vitest run tests/mcp.test.ts`.
 - **Limits given in chat:** Code reads allergies, diet and price limits from chat messages with word patterns, in English, Hinglish and some Hindi. An unusual phrasing can be missed, and then only the AI applies it. Saving an allergy in the profile is always the safest.
 - **Other AI assistants:** The server can require a valid confirmation ID, but it can't see whether another assistant really asked its user. It also only knows limits from that chat if the assistant sends them. In Genie, code checks both.
 - **Saved budget:** Going over the usual budget shows a warning but doesn't block the order. Only totals above ₹2,000 need a second yes.
