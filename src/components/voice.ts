@@ -1,15 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { join, listen, type Recognition } from "./listen";
+import { startRecording, transcribe, type Recording } from "./record";
+import { stopSpeaking } from "./speak";
 
-// Speech recognition isn't in TypeScript's browser types yet. This is the part we use.
-type Recognition = {
-  lang: string; interimResults: boolean;
-  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
-  onerror: ((e: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start(): void; abort(): void; stop(): void;
-};
 type SpeechWindow = { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
 const recogniser = () => (window as SpeechWindow).SpeechRecognition ?? (window as SpeechWindow).webkitSpeechRecognition;
 
@@ -19,56 +14,77 @@ const PROBLEMS: Record<string, string> = {
   "not-allowed": "Genie can't use the microphone. Allow it in your browser's settings, or type instead.",
   "service-not-allowed": "This browser doesn't allow voice input. Please type instead.",
   "audio-capture": "No microphone was found. Please type instead.",
-  "no-speech": "I didn't hear anything. Tap the microphone and try again.",
   network: "Voice input needs an internet connection. Please type instead.",
+  aborted: "Listening was interrupted. Tap the microphone to go on.",
 };
 
-/** Reads a reply aloud in the language it is written in. */
-export function speak(text: string) {
-  if (!("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
-  if (!text) return;
-  const words = new SpeechSynthesisUtterance(text.replace(/₹\s?([\d,]+)/g, "$1 rupees"));
-  words.lang = /\p{Script=Devanagari}/u.test(text) ? "hi-IN" : "en-IN";
-  window.speechSynthesis.speak(words);
-}
-export const stopSpeaking = () => { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); };
-
-/** Listens for one message. `onHeard` gets the words so far, and `onDone` the finished message. */
-export function useVoice({ onHeard, onDone }: { onHeard: (text: string) => void; onDone: (text: string) => void }) {
+/** Listens for messages. `onText` gets the words so far, and `onSend` a message that is ready to send. */
+export function useVoice(callbacks: { onText: (text: string) => void; onSend: (text: string) => void }) {
   const supported = useSyncExternalStore(() => () => {}, () => Boolean(recogniser()), () => false);
   const [listening, setListening] = useState(false);
+  const [soon, setSoon] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [problem, setProblem] = useState("");
-  const current = useRef<Recognition | null>(null);
-  useEffect(() => () => { current.current?.abort(); stopSpeaking(); }, []);
+  const session = useRef<ReturnType<typeof listen> | null>(null);
+  const recording = useRef<Recording | undefined>(undefined);
+  const turn = useRef(0); // Goes up when a message is cancelled, so its late results are ignored.
+  const starting = useRef(false);
+  // Listening outlives a render, so it must call the newest callbacks.
+  const latest = useRef(callbacks);
+  useEffect(() => { latest.current = callbacks; });
 
-  const start = (language: VoiceLanguage) => {
+  const drop = () => { turn.current++; starting.current = false; session.current?.cancel(); session.current = null; recording.current?.cancel(); recording.current = undefined; };
+  const cancel = () => { drop(); setListening(false); setSoon(false); setChecking(false); };
+  useEffect(() => {
+    // Never keep the microphone on in a tab the customer has left.
+    const hide = () => { if (document.hidden) session.current?.keep(); };
+    document.addEventListener("visibilitychange", hide);
+    return () => { document.removeEventListener("visibilitychange", hide); drop(); stopSpeaking(); };
+  }, []);
+
+  const start = async (language: VoiceLanguage, before: string) => {
     const Recogniser = recogniser();
-    if (!Recogniser || current.current) return;
+    if (!Recogniser || session.current || starting.current) return;
+    const mine = ++turn.current;
+    starting.current = true;
     stopSpeaking(); // Or Genie would hear itself.
     setProblem("");
-    const recognition = new Recogniser();
-    let heard = "";
-    let failed = false;
-    recognition.lang = language;
-    recognition.interimResults = true;
-    recognition.onresult = ({ results }) => {
-      heard = Array.from(results, (r) => r[0]!.transcript).join("").trim();
-      onHeard(heard);
-    };
-    recognition.onerror = ({ error }) => {
-      failed = true;
-      if (error !== "aborted") setProblem(PROBLEMS[error] ?? "Voice input stopped working. Please type instead.");
-    };
-    recognition.onend = () => {
-      current.current = null;
-      setListening(false);
-      if (heard && !failed) onDone(heard);
-    };
-    current.current = recognition;
-    try { recognition.start(); setListening(true); } catch { current.current = null; setProblem("Voice input stopped working. Please type instead."); }
+    try {
+      const started = await startRecording(); // Also asks for the microphone, so the customer is asked only once.
+      if (mine !== turn.current) return started?.cancel();
+      recording.current = started;
+    } catch (e) {
+      if (mine !== turn.current) return;
+      const problem = { NotFoundError: "audio-capture", NotAllowedError: "not-allowed" }[(e as Error).name];
+      if (problem) { starting.current = false; return setProblem(PROBLEMS[problem]!); }
+    }
+    starting.current = false;
+    setListening(true);
+    let ended = false;
+    const started = listen({
+      Recogniser, language, before,
+      continuous: !/Android/i.test(navigator.userAgent), // Chrome on Android repeats words in this mode.
+      onText: (text) => latest.current.onText(text),
+      onSoon: setSoon,
+      onEnd: async ({ spoken, send, error }) => {
+        ended = true;
+        session.current = null;
+        setListening(false);
+        if (error) setProblem(PROBLEMS[error] ?? "Voice input stopped working. Please type instead.");
+        const audio = recording.current;
+        recording.current = undefined;
+        let final = spoken;
+        if (audio) {
+          setChecking(true);
+          final = await transcribe(audio, spoken, language);
+          if (mine !== turn.current) return;
+          setChecking(false);
+        }
+        const text = join(before, final);
+        if (send) latest.current.onSend(text); else latest.current.onText(text);
+      },
+    });
+    if (!ended) session.current = started;
   };
-  const stop = useCallback(() => current.current?.stop(), []);
-  const cancel = useCallback(() => current.current?.abort(), []);
-  return { supported, listening, problem, start, stop, cancel };
+  return { supported, listening, soon, checking, problem, start, cancel, keep: () => session.current?.keep(), send: () => session.current?.send() };
 }

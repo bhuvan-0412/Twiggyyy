@@ -3,10 +3,12 @@ import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { runTurn, loadChat } from "@/server/agent/genie";
 import { isPlainYes } from "@/server/agent/approval";
-import { dishesAskedTogether } from "@/server/agent/dish-names";
+import { withBackups } from "@/server/agent/model";
+import { wantsBill } from "@/server/agent/replies";
+import { closestDish, dishesAskedTogether } from "@/server/agent/dish-names";
 import { chatLimits } from "@/server/agent/limits";
 import { replyLanguage } from "@/server/agent/language";
-import { createEvalUser } from "@/server/auth";
+import { createEvalUser, issueToken } from "@/server/auth";
 import { addToCart, viewCart } from "@/server/cart";
 import { createLocalDb, type Db } from "@/server/db";
 import { listOrders } from "@/server/orders";
@@ -161,6 +163,26 @@ describe("ordering needs the user's yes", () => {
     await say("yes", "Which one?");
     expect(await orders()).toEqual([]);
     expect((await say("dosa", dosa, "I have added a dosa.")).reply).toBe("I have added a dosa. Shall I place the order?");
+  });
+
+  it("notices a claim to have added food in the middle of a sentence", async () => {
+    const { say } = await newChat();
+    expect((await say("pani puri", "I found great pani puri at Urban Junction 109 and added it to your cart.")).reply).toMatch(/still empty/);
+  });
+
+  it("tells the model about a misspelt option instead of ignoring it", async () => {
+    const { say } = await newChat();
+    const { model } = await say("pani puri", ["search_restaurants", { query: "pani puri", restaurant_s_name: "Spice Junction 13" }], "One moment.");
+    const seen = JSON.stringify(model.doStreamCalls[1]!.prompt);
+    expect(seen).toContain("No option called restaurant_s_name");
+    expect(seen).toContain("restaurant_name");
+  });
+
+  it("gives the model a real dish to offer instead of a blocked one", () => {
+    const menu = ["Chicken Biryani", "Schezwan Fried Rice", "Jeera Rice", "Masala Dosa"];
+    expect(closestDish("Egg Fried Rice", menu)).toBe("Schezwan Fried Rice");
+    expect(closestDish("Egg Biryani", menu)).toBe("Chicken Biryani");
+    expect(closestDish("Prawn Curry", menu)).toBeUndefined();
   });
 
   it("uses the AI's history after an order placed by code", async () => {
@@ -406,4 +428,124 @@ it("tells the model which dishes this customer can and can't order", async () =>
   expect(can).toMatch(/Masala Dosa from ₹\d+/);
   expect(can).not.toMatch(/Lemon Rice|Chettinad Chicken|Biryani/);
   expect(blocked).toMatch(/Lemon Rice: Contains peanut\./);
+});
+
+const busy = (statusCode = 429) => new MockLanguageModelV4({ modelId: `busy-${statusCode}`, doStream: async () => {
+  throw new APICallError({ message: "limit", url: "x", requestBodyValues: {}, statusCode, responseHeaders: { "retry-after-ms": "1" } });
+} });
+
+describe("when the AI is slow or over its limit", () => {
+  it("finishes the reply itself once the bill is ready, and the yes still works", async () => {
+    const { say, user, orders } = await newChat();
+    const add = scripted([dosa]).doStream, stuck = busy().doStream;
+    let calls = 0;
+    const model = new MockLanguageModelV4({ doStream: (o) => (calls++ === 0 ? add(o) : stuck(o)) });
+    const token = await issueToken(db, user.id, 60_000);
+    const { stream } = await runTurn({ db, user, token, text: "a masala dosa", model });
+    const types: string[] = [];
+    for await (const chunk of stream) types.push(chunk.type);
+    expect(types).not.toContain("error");
+    const reply = (await loadChat(db, user.id)).at(-1)!.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join(" ");
+    expect(reply).toBe("This is your cart so far. Check that it's what you wanted. Shall I place the order?");
+    const { model: unused } = await say("yes");
+    expect(unused.doStreamCalls).toHaveLength(0);
+    expect(await orders()).toHaveLength(1);
+  });
+
+  it("uses the next model when one is busy, and stays with it", async () => {
+    const first = busy(), second = busy(503), third = scripted(["Hello", "Again"]);
+    const model = withBackups([first, second, third]);
+    for (let i = 0; i < 2; i++) await model.doStream({ prompt: [] });
+    expect([first, second, third].map((m) => m.doStreamCalls.length)).toEqual([1, 1, 2]);
+  });
+
+  it("uses the next model when one never answers, before or after connecting", async () => {
+    const neverConnects = new MockLanguageModelV4({ doStream: () => new Promise(() => {}) });
+    const neverTalks = new MockLanguageModelV4({
+      doStream: async () => ({ stream: new ReadableStream({ start: (c) => c.enqueue({ type: "stream-start", warnings: [] }) }) }),
+    });
+    const last = scripted(["Hello"]);
+    const { stream } = await withBackups([neverConnects, neverTalks, last], 20).doStream({ prompt: [] });
+    const parts = [];
+    for await (const part of stream) parts.push(part);
+    expect(parts).toContainEqual(expect.objectContaining({ type: "text-delta", delta: "Hello" }));
+    expect(neverConnects.doStreamCalls[0]!.abortSignal!.aborted).toBe(true);
+  });
+
+  it("drops half an answer when a model breaks off, and gives only the next one's", async () => {
+    const breaksOff = new MockLanguageModelV4({
+      doStream: async () => ({
+        stream: new ReadableStream({
+          start(c) {
+            c.enqueue({ type: "text-start", id: "1" });
+            c.enqueue({ type: "text-delta", id: "1", delta: "Chicken" });
+            c.enqueue({ type: "error", error: new Error("high demand") });
+            c.close();
+          },
+        }),
+      }),
+    });
+    const { stream } = await withBackups([breaksOff, scripted(["Hello"])]).doStream({ prompt: [] });
+    let text = "";
+    for await (const part of stream) if (part.type === "text-delta") text += part.delta;
+    expect(text).toBe("Hello");
+  });
+
+  it("keeps the whole answer of a slow model that never goes silent", async () => {
+    const slow = new MockLanguageModelV4({
+      doStream: async () => ({
+        stream: new ReadableStream({
+          async start(c) {
+            c.enqueue({ type: "stream-start", warnings: [] });
+            c.enqueue({ type: "text-delta", id: "1", delta: "Hel" });
+            await new Promise((resolve) => setTimeout(resolve, 60));
+            c.enqueue({ type: "text-delta", id: "1", delta: "lo" });
+            c.close();
+          },
+        }),
+      }),
+    });
+    const backup = scripted(["No"]);
+    const { stream } = await withBackups([slow, backup], 500).doStream({ prompt: [] });
+    let text = "";
+    for await (const part of stream) if (part.type === "text-delta") text += part.delta;
+    expect(text).toBe("Hello");
+    expect(backup.doStreamCalls).toHaveLength(0);
+  });
+
+  it("doesn't hide other errors, or the last model's", async () => {
+    const last = busy();
+    await expect(withBackups([busy(400), last]).doStream({ prompt: [] })).rejects.toMatchObject({ statusCode: 400 });
+    expect(last.doStreamCalls).toHaveLength(0);
+    await expect(withBackups([busy(), last]).doStream({ prompt: [] })).rejects.toMatchObject({ statusCode: 429 });
+  });
+});
+
+describe("ordering what is already in the cart", () => {
+  it.each(["Order it", "place the order", "order kar do", "Show me the bill", "checkout"])("shows the bill for %j without using the AI", async (text) => {
+    const { say, user, orders } = await newChat();
+    await addToCart(db, user, { dish_id: "D0008", quantity: 1, mode: "add", replace_cart: false, exclude_allergens: [] });
+    const { outputs, reply, model } = await say(text);
+    expect(model.doStreamCalls).toHaveLength(0);
+    expect(outputs.map((o) => o.tool)).toEqual(["preview_order"]);
+    expect(reply).toMatch(/Shall I place the order\?|Order kar doon\?/);
+    expect(await orders()).toHaveLength(0); // Still only after a yes to this bill.
+    await say("yes");
+    expect(await orders()).toHaveLength(1);
+  });
+
+  it("leaves it to the AI when the words answer another question, or aren't only that", () => {
+    expect(wantsBill("order it", "Would you like rasmalai instead?")).toBe(false);
+    expect(wantsBill("order it", "It's a crisp one. Shall I place the order?")).toBe(true);
+    for (const text of ["yes", "order a dosa", "order it without onion", "show me the menu", "don't order it"]) expect(wantsBill(text, "")).toBe(false);
+  });
+
+  it("shows the bill when the dish they ask for is already in the cart", async () => {
+    const { say, user } = await newChat();
+    await addToCart(db, user, { dish_id: "D0008", quantity: 1, mode: "add", replace_cart: false, exclude_allergens: [] });
+    const { outputs, reply } = await say("I want masala dosa", "Masala Dosa is already in your cart.");
+    expect(outputs.map((o) => o.tool)).toEqual(["preview_order"]);
+    expect(reply).toBe("Masala Dosa is already in your cart. Shall I place the order?");
+    expect((await say("how spicy is the masala dosa", "It's mild.")).outputs).toEqual([]);
+  });
 });

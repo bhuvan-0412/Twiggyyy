@@ -1,6 +1,8 @@
 const PATHS = {
   mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>,
   send: <path d="M12 19V5M6 11l6-6 6 6" />,
+  speaker: <path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11" />,
+  muted: <path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5" />,
   stop: <rect x="7" y="7" width="10" height="10" rx="2" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   blocked: <><circle cx="12" cy="12" r="8" /><path d="M6.500 6.500l11 11" /></>,

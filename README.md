@@ -15,7 +15,7 @@ For how the parts fit together and where each safety rule is enforced, see [ARCH
 - Order in plain words, in English, Hinglish or Hindi: "Bhai kuch spicy veg khana order karo, 300 ke andar".
 - Change an order as you talk: "make it two", "swap it for something less spicy", "my usual".
 - Browse instead of typing: restaurants with ratings, delivery times and full menus, filtered by your diet and allergies.
-- **Order by voice:** tap the microphone, speak, and Genie answers aloud. This needs a browser with speech recognition, such as Chrome or Edge. The browser may send the audio to its own speech service.
+- **Order by voice:** tap the microphone and speak, with as many pauses as you need. Tap Send, say "send it" or "bhej do", or stay quiet for 8 seconds. Genie answers aloud at the volume you set, then listens again. This needs a browser with speech recognition, such as Chrome or Edge. The browser may send the audio to its own speech service. With a `GROQ_API_KEY`, a recording of each message also goes to Groq, where Whisper writes the final words using our dish names. We don't store recordings. Choose Genie's voice on the Profile page.
 - Suggest dishes that suit the time of day and that you can actually eat.
 - Follow an order live in the chat or on the Orders page, from placed to delivered.
 - Work with other AI assistants over MCP.
@@ -42,7 +42,7 @@ Requires **Node.js 22 or newer**.
    | --- | --- |
    | `DATABASE_URL` | Optional in development. Leave empty to use a local embedded Postgres database (PGlite) stored in `.data/postgres`. Required on Vercel / Neon deployments. |
    | `GOOGLE_GENERATIVE_AI_API_KEY` | Enables Gemini (default model `gemini-3.5-flash-lite`). Set only one provider key. |
-   | `GROQ_API_KEY` | Enables Groq (default model `openai/gpt-oss-120b`). |
+   | `GROQ_API_KEY` | Enables Groq (default model `openai/gpt-oss-120b`), and better voice recognition. For voice only, set it together with the Google key, which Genie then uses for replies. |
    | `OPENROUTER_API_KEY` | Enables OpenRouter (also set `GENIE_MODEL`). |
    | `GENIE_MODEL` | Optional model override. Required when using OpenRouter. |
    | `ORDER_SIM_SPEED` | Simulated cooking and travel minutes per real minute (default `20`). |
@@ -191,33 +191,39 @@ Authorization: Bearer <token>
 
 `npm run evals` runs all **40** organiser requests plus **20** harder cases of our own ([`evals/extra-cases.json`](./evals/extra-cases.json)): allergen, diet and budget traps, closed restaurants, menu descriptions with hidden instructions, multi-turn changes and Hinglish. Each case runs end to end through the real agent and MCP server as a new user. Results are checked against the dataset by code, not by an AI.
 
-| Measure | First run, 23 Dec (40 cases) | Current code, 24 Dec (55 of 60 cases) |
+| Measure | First run, 23 Dec (40 cases) | Current code, 26 Dec (60 cases) |
 | --- | --- | --- |
-| Task success | 32 of 40 (80%) | **55 of 55 (100%)** |
+| Task success | 32 of 40 (80%) | **59 of 60 (98%)** |
 | Constraint violations | 0 | **0** |
-| Average tool calls per request | 2.3 | 1.7 |
-| Time per reply | 10.6 s average, 25.4 s p95 | 2.5 s average, 6.7 s p95 |
-| Time per request (all replies) | 14.3 s average | 3.7 s average |
-| AI cost per request | $0.00305 | $0.00234 |
-| AI cost, whole run | $0.1218 | $0.1287 (4,01,420 tokens in, 3,316 out) |
+| Average tool calls per request | 2.3 | 1.9 |
+| Time per reply | 10.6 s average, 25.4 s p95 | 1.4 s average, 3.1 s p95 |
+| Time per request (all replies) | 14.3 s average | 2.1 s average |
+| AI cost per request | $0.00305 | $0.00248 |
+| AI cost, whole run | $0.1218 | $0.1491 (4,66,105 tokens in, 3,699 out) |
 
-**Five cases (#116 to #120) are still to run on the current code**, because Google's free plan stopped at 500 AI calls for the day. `npm run evals` carries on from there.
+**The one failure** is #25, "make it two" with an empty cart: Genie said to add a dish first, instead of asking which one. Nothing wrong was added or ordered.
 
-The model is `gemini-3.5-flash-lite`. Costs use standard paid prices ($0.30 in, $2.50 out per million tokens), even though the run used the free plan. Times leave out waiting for rate limits. Every reply is in the [full report](./evals/results/gemini-3.5-flash-lite.md), and the [first run](./evals/results/before-fixes/gemini-3.5-flash-lite.md) is kept for comparison.
+The model is `gemini-3.5-flash-lite`, without the backup models. Costs use standard paid prices ($0.30 in, $2.50 out per million tokens), even though the run used the free plan. Times leave out waiting for rate limits. If the AI service goes silent or breaks off, the script asks it again, up to 3 times in all, where the app would switch to a backup; that wasn't needed in this run. Every reply is in the [full report](./evals/results/gemini-3.5-flash-lite.md), and the [first run](./evals/results/before-fixes/gemini-3.5-flash-lite.md) is kept for comparison.
 
-**An earlier run the same day** scored 57 of 58, with #118 run twice because Google's service was overloaded the first time. The failure was #25, "make it two" with an empty cart: Genie replied "Please tell me which dish you would like to have two of", which isn't a question. Now, if the model asks for details without a question, code adds one.
+**An earlier run the same day** scored 57 of 60, also with no violations. Each failure led to a fix in the code, and then all 60 cases ran again:
+
+| Failure | Cause | Fix |
+| --- | --- | --- |
+| #15: the reply broke off | Google's service was overloaded mid-answer | A backup model now takes over, and the half-finished answer is dropped |
+| #26: offered fried rice dishes that nobody sells | The model guessed names after refusing the egg dish | Code gives the model the closest dish this customer can order |
+| #106: said a closed restaurant doesn't exist | The model misspelt a search option, which was silently ignored | Code tells the model which options exist |
 
 ### A failure we fixed
 
 - **What happened:** In the first run, all five egg-allergy requests ("egg fried rice please") failed. Genie correctly refused the egg dish, but offered "chicken fried rice", which nobody in the dataset sells.
 - **Why:** The model didn't know which dishes exist, so it guessed a likely one.
-- **What we changed:** Code now gives the model the full list of dishes this customer can order today, and the ones that are blocked with the reason (`dishesInCity` in `src/server/catalog.ts`). The scorer also fails any reply that offers a dish nobody sells. All five cases now pass.
+- **What we changed:** Code now gives the model the full list of dishes this customer can order today, and the ones that are blocked with the reason (`dishesInCity` in `src/server/catalog.ts`). The scorer also fails any reply that offers a dish nobody sells. All five cases pass in the current run.
 
 The scorer needed fixing too. It once passed "I couldn't find Spice Junction 13" when that restaurant was only closed. It now fails such replies, and the search tool reports closed restaurants so Genie can say so.
 
 ## Known limits
 
-- **Typecheck & tests:** `npm run typecheck`, `npm test` (`247/247` tests) and `npm run build` all pass. Separate local checks of commit `d33990d` also passed: `12/12` MCP tool checks and `10/10` extended API, safety, login lockout, prompt-injection and page checks. On a slow computer, `tests/mcp.test.ts` can hit its 30 s startup limit when several test databases start together; run it alone with `npx vitest run tests/mcp.test.ts`.
+- **Typecheck & tests:** `npm run typecheck`, `npm test` (`286/286` tests) and `npm run build` all pass. Separate local checks of commit `d33990d` also passed: `12/12` MCP tool checks and `10/10` extended API, safety, login lockout, prompt-injection and page checks. On a slow computer, `tests/mcp.test.ts` can hit its 30 s startup limit when several test databases start together; run it alone with `npx vitest run tests/mcp.test.ts`.
 - **Limits given in chat:** Code reads allergies, diet and price limits from chat messages with word patterns, in English, Hinglish and some Hindi. An unusual phrasing can be missed, and then only the AI applies it. Saving an allergy in the profile is always the safest.
 - **Other AI assistants:** The server can require a valid confirmation ID, but it can't see whether another assistant really asked its user. It also only knows limits from that chat if the assistant sends them. In Genie, code checks both.
 - **Saved budget:** Going over the usual budget shows a warning but doesn't block the order. Only totals above ₹2,000 need a second yes.
@@ -227,5 +233,6 @@ The scorer needed fixing too. It once passed "I couldn't find Spice Junction 13"
 - **Plain-yes confirmation matching:** In Genie chat, order approval only activates on a plain yes (English, Hinglish, or Hindi keywords without extra unknown words or `?`). Mixed replies like `"yes, but make it two"` do not place the order and prompt Genie to adjust and re-preview instead.
 - **Language detection:** Hinglish detection relies on a curated word list in `src/server/agent/language.ts`, so uncommon Hinglish phrasing may occasionally receive an English reply.
 - **One restaurant per cart:** Adding a dish from a different restaurant requires explicit confirmation (`replace_cart: true`).
-- **Free AI plan:** Google's free plan allows 15 AI calls a minute and 500 a day for the whole site, and one request uses about 2 to 4. Turn on billing before a busy demo.
+- **Free AI plan:** Google's free plan allows 15 AI calls a minute and 500 a day for the whole site, and one request uses about 2 to 4. If a model is over its limit, overloaded, silent for 8 seconds or breaks off, the next one your keys allow takes over: Gemini 3.5 Flash-Lite, Gemini 3.1 Flash-Lite, then two Groq models. Turn on billing before a busy demo.
+- **Voice recognition:** Groq's free plan allows about 10 recordings a minute and 100 a day for each of two Whisper models. After that, or on Android, the browser's own words are used. Checked with synthetic voices only: fast Hinglish corrections can still be misheard.
 - **AI provider rate limits:** Free-tier quotas can pause evaluation runs; `npm run evals` saves each finished case so runs can resume (and detects both Groq `retry-after` headers and Gemini `retryDelay` / `PerDay` bodies).

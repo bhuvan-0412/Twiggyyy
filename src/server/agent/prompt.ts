@@ -2,6 +2,7 @@ import type { User } from "../auth";
 import type { viewCart } from "../cart";
 import type { dishesInCity } from "../catalog";
 import type { listOrders } from "../orders";
+import { closestDish, namedDishes } from "./dish-names";
 import type { Language } from "./language";
 import type { ChatLimits } from "./limits";
 
@@ -17,6 +18,7 @@ type Context = {
   cart: Awaited<ReturnType<typeof viewCart>>;
   orders: Awaited<ReturnType<typeof listOrders>>;
   menu: Awaited<ReturnType<typeof dishesInCity>>;
+  request: string;
   /** Several dishes named in one message. */
   together: string[];
   /** Why the order they just approved could not be placed. */
@@ -25,7 +27,8 @@ type Context = {
   now: Date;
 };
 
-export function instructions({ user, limits, cart, orders, menu, together, problem, language, now }: Context) {
+export function instructions({ user, limits, cart, orders, menu, request, together, problem, language, now }: Context) {
+  const instead = namedDishes(request, menu.blocked.keys()).flatMap((d) => closestDish(d, menu.available.keys()) ?? []);
   const sellsAll = menu.sellers.filter((s) => together.every((d) => s.kinds.has(d))).slice(0, 3).map((s) => `${s.name} (${s.id})`);
   const facts = {
     customer: { name: user.name, diet: user.diet, allergies: user.allergens, city: user.city, usual_budget: user.budget },
@@ -37,6 +40,7 @@ export function instructions({ user, limits, cart, orders, menu, together, probl
     })),
     dishes_they_can_order: [...menu.available].map(([name, price]) => `${name} from ₹${price}`).join(", "),
     dishes_blocked_for_them: [...menu.blocked].map(([name, reason]) => `${name}: ${reason}`).join(" ") || "none",
+    ...(instead.length ? { closest_dish_to_offer_instead: instead } : {}),
     ...(together.length ? { asked_for_together: together, restaurants_selling_all_of_them: sellsAll.length ? sellsAll : "none" } : {}),
     time_in_india: now.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", hour: "numeric", minute: "2-digit" }),
   };
@@ -53,7 +57,7 @@ FINDING FOOD
 - Put allergens mentioned in the message in exclude_allergens, as well as the saved ones.
 - If they ask for several dishes, add all of them from one restaurant. If restaurants_selling_all_of_them names one, use get_menu there and add each dish. If no restaurant sells them all, add the ones you can and say plainly which you left out: one order comes from one restaurant.
 - "For two" means quantity 2, unless they say otherwise.
-- dishes_they_can_order is every kind of dish sold to this customer today. If what they want isn't in it, don't search: say plainly that it's blocked for them, and why, or that nobody in their city sells it. Then ask if they'd like the closest dish from that list. Don't add it, or say you did, until they agree.
+- dishes_they_can_order is every kind of dish sold to this customer today. If what they want isn't in it, don't search: say plainly that it's blocked for them, and why, or that nobody in their city sells it. Then ask if they'd like the closest dish from that list, which is closest_dish_to_offer_instead when given. Don't add it, or say you did, until they agree.
 - Never name a dish that isn't in that list or in a tool result, except to say it isn't available.
 - If the restaurant they name is closed, say it's closed.
 - If they name a restaurant that isn't found, say so and ask which they meant. Don't use a similar name.

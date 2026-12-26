@@ -9,13 +9,13 @@ import type { Db } from "../db";
 import { chats } from "../db/schema";
 import { listOrders } from "../orders";
 import { isPlainYes } from "./approval";
-import { dishesAskedTogether, namedDishes } from "./dish-names";
+import { dishesAskedTogether, dishesWanted, namedDishes } from "./dish-names";
 import { markFailed, modelHistory, textOf } from "./history";
 import { replyLanguage } from "./language";
 import { chatLimits } from "./limits";
 import { instructions } from "./prompt";
-import { askAgain, askToPlace, asksToPlace, asksWithoutQuestion, cannotCheck, claimsToAdd, leftOut, notAdded, placed, whichDish } from "./replies";
-import { connectTools } from "./tools";
+import { askAgain, askToPlace, asksToPlace, asksWithoutQuestion, cannotCheck, claimsToAdd, leftOut, notAdded, placed, soFar, wantsBill, whichDish } from "./replies";
+import { connectTools, type ToolOutput } from "./tools";
 
 const MAX_STEPS = 12;
 const REPLY_TIMEOUT_MS = 30_000;
@@ -59,7 +59,8 @@ export async function runTurn({ db, user, token, text, model, now = new Date(), 
   const history = modelHistory(messages);
   const request = textOf(history.at(-1)!); // The new message, or the failed one they want tried again.
   const language = replyLanguage(history.filter((m) => m.role === "user").map(textOf));
-  const { tools, historyTools, placeOrder, pendingBill, close } = await connectTools(token, limits);
+  const lastReply = messages.at(-2)?.role === "assistant" ? textOf(messages.at(-2)!) : "";
+  const { tools, historyTools, placeOrder, showBill, pendingBill, close } = await connectTools(token, limits);
   const usage = { inputTokens: 0, outputTokens: 0 };
   let failed = false;
 
@@ -76,15 +77,22 @@ export async function runTurn({ db, user, token, text, model, now = new Date(), 
         writer.write({ type: "text-end", id });
       };
 
+      /** Runs a tool from code, and shows it like the model's own calls. */
+      const runTool = async (toolName: string, call: () => Promise<ToolOutput>) => {
+        const toolCallId = generateId();
+        writer.write({ type: "start-step" });
+        writer.write({ type: "tool-input-available", toolCallId, toolName, input: {}, dynamic: true });
+        const output = await call();
+        writer.write({ type: "tool-output-available", toolCallId, output, dynamic: true });
+        writer.write({ type: "finish-step" });
+        return output;
+      };
+      const unknown = limits.unknownAllergies ?? [];
+
       // A yes to the bill needs no AI: code places the order, which is instant and can't be misjudged.
       let problem: string | undefined;
       if (approved) {
-        const toolCallId = generateId();
-        writer.write({ type: "start-step" });
-        writer.write({ type: "tool-input-available", toolCallId, toolName: "place_order", input: {}, dynamic: true });
-        const output = await placeOrder(approved);
-        writer.write({ type: "tool-output-available", toolCallId, output, dynamic: true });
-        writer.write({ type: "finish-step" });
+        const output = await runTool("place_order", () => placeOrder(approved));
         if (!output.error) {
           const order = output.order as { restaurant: { name: string }; eta_minutes: number } | undefined;
           say(order ? placed[language](order.restaurant.name, order.eta_minutes) : askAgain[language](output.total as number));
@@ -94,27 +102,54 @@ export async function runTurn({ db, user, token, text, model, now = new Date(), 
       }
 
       const [cart, orders, menu] = await Promise.all([viewCart(db, user), listOrders(db, user.id), dishesInCity(db, user, limits)]);
+
+      // Nor does showing the bill for food that is already in the cart.
+      if (!approved && cart.items.length > 0 && cart.problems.length === 0 && wantsBill(text, lastReply)) {
+        const output = await runTool("preview_order", showBill);
+        if (!output.error) {
+          if (unknown.length) say(cannotCheck[language](unknown));
+          say(askToPlace[language]);
+          return;
+        }
+        problem = output.error.message;
+      }
+
       const together = dishesAskedTogether(request, menu.available.keys());
       const result = streamText({
         model, tools,
-        instructions: instructions({ user, limits, cart, orders, menu, together, problem, language, now }),
+        instructions: instructions({ user, limits, cart, orders, menu, request, together, problem, language, now }),
         messages: await convertToModelMessages(history, { tools: historyTools, ignoreIncompleteToolCalls: true }),
         stopWhen: isStepCount(MAX_STEPS),
         maxRetries: 2,
         // Per AI call, not per reply. firstChunkMs would miss a provider that never responds at all.
         timeout: { stepMs: timeoutMs, totalMs: Math.max(timeoutMs, TURN_TIMEOUT_MS) },
       });
-      let reply = "";
+      let reply = "", usedTools = false, stopped = "";
       for await (const chunk of toUIMessageStream({ stream: result.stream, sendStart: false, sendFinish: false, onError: explain })) {
         if (chunk.type === "text-delta") reply += chunk.delta;
-        if (chunk.type === "error" || chunk.type === "abort") failed = true;
-        // The SDK ends a timed-out reply silently, so turn that into a message the customer can see.
-        writer.write(chunk.type === "abort"
-          ? { type: "error", errorText: "Genie is taking too long to reply. Your cart is safe. Please try again." } : chunk);
+        if (chunk.type === "tool-input-available") usedTools = true;
+        // The SDK ends a timed-out reply silently, so that needs a message too.
+        if (chunk.type === "error") stopped ||= chunk.errorText;
+        else if (chunk.type === "abort") stopped ||= "Genie is taking too long to reply. Your cart is safe. Please try again.";
+        else writer.write(chunk);
       }
-      if (failed) return;
-      const { inputTokens = 0, outputTokens = 0 } = await result.totalUsage;
-      Object.assign(usage, { inputTokens, outputTokens });
+      if (stopped && !pendingBill()) {
+        failed = true;
+        writer.write({ type: "error", errorText: stopped });
+        return;
+      }
+      if (stopped) say(soFar[language]); // The bill is ready, so the customer can still order without the AI.
+      else {
+        const { inputTokens = 0, outputTokens = 0 } = await result.totalUsage;
+        Object.assign(usage, { inputTokens, outputTokens });
+        // "Dosa is already in your cart" leads nowhere, so show its bill.
+        const wanted = usedTools || reply.includes("?") ? [] : dishesWanted(request, menu.available.keys());
+        if (wanted.length > 0) {
+          const now = await viewCart(db, user);
+          const inCart = new Set(namedDishes(now.items.map((i) => i.name).join(" | "), menu.available.keys()));
+          if (now.problems.length === 0 && wanted.every((d) => inCart.has(d))) await runTool("preview_order", showBill);
+        }
+      }
       const notes: string[] = [];
       if (pendingBill() && together.length) {
         const cartNow = await viewCart(db, user);
@@ -122,7 +157,6 @@ export async function runTurn({ db, user, token, text, model, now = new Date(), 
         const missing = together.filter((d) => !mentioned.has(d));
         if (missing.length) notes.push(leftOut[language](missing));
       }
-      const unknown = limits.unknownAllergies ?? [];
       if (unknown.length && (pendingBill() || chatLimits([messages.at(-1)!]).unknownAllergies?.length)) notes.push(cannotCheck[language](unknown));
       notes.forEach(say);
       // With a bill on screen, the last question is always this one, so a yes can't mean anything else.

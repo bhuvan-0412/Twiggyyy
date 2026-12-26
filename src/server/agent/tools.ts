@@ -68,7 +68,13 @@ export async function connectTools(token: string, limits: ChatLimits = { allerge
   const { place_order, ...tools }: ToolSet = Object.fromEntries(available.map((t) => [t.name, dynamicTool({
     description: t.description,
     inputSchema: jsonSchema(t.inputSchema as JSONSchema7),
-    execute: (args) => inOrder(t.name, (args ?? {}) as Record<string, unknown>),
+    execute: async (args) => {
+      // A misspelt option would be ignored without a word, and the model would trust the wrong result.
+      const known = Object.keys((t.inputSchema as JSONSchema7).properties ?? {});
+      const wrong = Object.keys(args ?? {}).filter((key) => !known.includes(key));
+      if (wrong.length) return { error: { code: "INVALID_INPUT", message: `No option called ${wrong.join(", ")}. Call ${t.name} again using only: ${known.join(", ")}.` } };
+      return inOrder(t.name, (args ?? {}) as Record<string, unknown>);
+    },
     toModelOutput: ({ output }) => ({ type: "text", value: summarise(t.name, output) }),
   })]));
   return {
@@ -76,6 +82,7 @@ export async function connectTools(token: string, limits: ChatLimits = { allerge
     /** For reading earlier messages, where code may have placed an order. */
     historyTools: { ...tools, place_order } as ToolSet,
     placeOrder: (confirmationId: string) => call("place_order", { confirmation_id: confirmationId }),
+    showBill: () => inOrder("preview_order", {}),
     pendingBill: () => pending,
     close: () => client.close(),
   };

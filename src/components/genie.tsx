@@ -13,7 +13,8 @@ import { HomeScreen } from "./home";
 import { Icon } from "./icons";
 import { RestaurantScreen } from "./restaurant";
 import type { suggestionsFor } from "./suggestions";
-import { speak, stopSpeaking, useVoice, type VoiceLanguage } from "./voice";
+import { setVolume, speak, spokenBill, stopSpeaking, useGenieVoice } from "./speak";
+import { useVoice, type VoiceLanguage } from "./voice";
 import { BillCard, OrderCard, SecondConfirmCard, type Bill as BillOutput } from "./order-cards";
 
 type Props = { name: string; diet: Diet; allergens: Allergen[]; city: string; initialMessages: UIMessage[]; initialCart: Cart; suggestions: ReturnType<typeof suggestionsFor>; restaurants: RestaurantCard[] };
@@ -48,7 +49,7 @@ export function Genie({ name, diet, allergens, city, initialMessages, initialCar
 
   // The restaurant being viewed is in the address, so the browser's Back button closes it.
   const restaurantId = useSearchParams().get("restaurant");
-  const openRestaurant = (id: string) => { setCartError(""); window.history.pushState(null, "", `/?restaurant=${id}`); main.current?.scrollTo(0, 0); };
+  const openRestaurant = (id: string) => { quiet(); setCartError(""); window.history.pushState(null, "", `/?restaurant=${id}`); main.current?.scrollTo(0, 0); };
   const closeRestaurant = () => window.history.pushState(null, "", "/");
   const main = useRef<HTMLDivElement>(null);
   const homeScroll = useRef(0);
@@ -67,27 +68,33 @@ export function Genie({ name, diet, allergens, city, initialMessages, initialCar
   const lastPart = messages.at(-1)?.parts.at(-1);
   const waiting = busy && !(messages.at(-1)?.role === "assistant" && lastPart?.type === "text");
 
-  // A spoken message gets a spoken reply. A typed one stays silent.
+  // A spoken message gets a spoken reply, and then the microphone opens again. A typed one stays silent.
   const [language, setLanguage] = useState<VoiceLanguage>("en-IN");
   const readAloud = useRef(false);
-  const voice = useVoice({ onHeard: setInput, onDone: (text) => { send(text); readAloud.current = true; } });
+  const voice = useVoice({ onText: setInput, onSend: (text) => { send(text); readAloud.current = true; } });
+  const { volume, speaking } = useGenieVoice();
+  const lastVolume = useRef(1);
+  const quiet = () => { readAloud.current = false; voice.cancel(); stopSpeaking(); };
+  const listenAgain = useRef(() => {});
+  useEffect(() => { listenAgain.current = () => { if (!busy && !input && !document.hidden) void voice.start(language, ""); }; });
   useEffect(() => {
     if (busy || !readAloud.current) return;
     readAloud.current = false;
     const reply = messages.at(-1);
-    if (reply?.role === "assistant") speak(spokenReply(reply));
-  }, [busy, messages]);
+    if (reply?.role === "assistant" && !error) speak(spokenReply(reply), () => listenAgain.current());
+  }, [busy, messages, error]);
 
   const send = (text: string) => {
     if (!text.trim() || busy) return;
-    readAloud.current = false;
-    stopSpeaking();
+    quiet();
     void sendMessage({ text: text.trim() });
     setInput("");
     setAtHome(false);
     cartSheet.current?.close();
   };
-  const submit = (event: FormEvent) => { event.preventDefault(); send(input); };
+  const submit = (event: FormEvent) => { event.preventDefault(); sendInput(); };
+  // While listening, wait for the last words first.
+  const sendInput = () => (voice.listening ? voice.send() : send(input));
   const changeQuantity = async (dish_id: string, quantity: number) => {
     setCartError("");
     try { setCart(await api<Cart>("/api/cart", "POST", { dish_id, quantity, mode: "set" })); }
@@ -101,7 +108,7 @@ export function Genie({ name, diet, allergens, city, initialMessages, initialCar
     swapDialog.current?.close();
     try { setCart(await api<Cart>("/api/cart", "POST", { ...swap, mode: "set", replace_cart: true })); } catch (e) { setCartError((e as Error).message); }
   };
-  const startAgain = async () => { stopSpeaking(); try { await api("/api/chat", "DELETE"); setMessages([]); setAtHome(true); } catch (e) { setCartError((e as Error).message); } };
+  const startAgain = async () => { quiet(); setInput(""); try { await api("/api/chat", "DELETE"); setMessages([]); setAtHome(true); } catch (e) { setCartError((e as Error).message); } };
 
   const panel = <CartPanel cart={cart} disabled={busy} error={cartError} onQuantity={changeQuantity} onReview={() => send("Show me the bill")} />;
   const count = cart.items.reduce((n, i) => n + i.quantity, 0);
@@ -112,24 +119,35 @@ export function Genie({ name, diet, allergens, city, initialMessages, initialCar
     </button>
   );
 
+  const voiceStatus = voice.soon ? "Sending soon. Keep talking to add more."
+    : voice.listening ? (input.trim() ? 'Listening. Say "send it" when you\'re done.' : "Listening. Take your time.")
+    : voice.checking ? "Checking what you said…" : speaking ? "Genie is speaking" : voice.problem || (volume === 0 ? "Genie is muted" : "Speak to hear the reply");
+
   const composer = (
     <form className="composer" onSubmit={submit}>
       <div className="ask">
         <label className="sr-only" htmlFor="message">Message Genie</label>
         <textarea id="message" ref={field} rows={1} maxLength={1000} value={input} placeholder="Type what you'd like"
           onChange={(e) => { voice.cancel(); setInput(e.target.value); }}
-          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(input); } }} />
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendInput(); } }} />
         {voice.supported && (
-          <button type="button" className="round mic" aria-pressed={voice.listening} disabled={busy}
-            aria-label={voice.listening ? "Stop listening" : "Speak your message"} onClick={() => (voice.listening ? voice.stop() : voice.start(language))}>
+          <button type="button" className="round mic" aria-pressed={voice.listening} disabled={busy || voice.checking}
+            aria-label={voice.listening ? "Stop listening and edit the message" : "Speak your message"} onClick={() => (voice.listening ? voice.keep() : voice.start(language, input))}>
             <Icon name={voice.listening ? "stop" : "mic"} size={22} />
           </button>
         )}
-        <button className="round send" aria-label="Send" disabled={busy || voice.listening || !input.trim()}><Icon name="send" size={22} /></button>
+        <button className="round send" aria-label="Send" disabled={busy || !input.trim()}><Icon name="send" size={22} /></button>
       </div>
       {voice.supported && (
         <div className="voice">
-          <span role="status">{voice.listening ? "Listening…" : voice.problem || "Speak to hear the reply"}</span>
+          <span role="status">{voiceStatus}</span>
+          <div className="volume">
+            <button type="button" aria-label="Mute Genie" aria-pressed={volume === 0} onClick={() => { if (volume > 0) lastVolume.current = volume; setVolume(volume > 0 ? 0 : lastVolume.current, !busy && !voice.listening); }}>
+              <Icon name={volume === 0 ? "muted" : "speaker"} size={20} />
+            </button>
+            <input type="range" min={0} max={100} step={5} value={Math.round(volume * 100)} aria-label="Genie's volume" aria-valuetext={`${Math.round(volume * 100)}%`}
+              onChange={(e) => setVolume(Number(e.target.value) / 100, !busy && !voice.listening)} />
+          </div>
           <label><span className="sr-only">Voice language</span><select value={language} disabled={voice.listening} onChange={(e) => setLanguage(e.target.value as VoiceLanguage)}>
             <option value="en-IN">English or Hinglish</option><option value="hi-IN">हिन्दी</option>
           </select></label>
@@ -186,7 +204,7 @@ export function Genie({ name, diet, allergens, city, initialMessages, initialCar
   );
 }
 
-/** The words of a reply, with the bill's total before the final question, since a listener may not be looking at it. */
+/** The words of a reply. With a bill, the dishes and total come before the final question, since a listener may not be looking. */
 function spokenReply(message: UIMessage): string {
   const text = message.parts.flatMap((p) => (p.type === "text" && p.text.trim() ? [p.text.trim()] : [])).join(" ");
   const bill = message.parts.flatMap((p) => {
@@ -195,9 +213,7 @@ function spokenReply(message: UIMessage): string {
     return getToolName(p) === "add_to_cart" ? [output.bill as BillOutput | undefined] : getToolName(p) === "preview_order" && !output.error ? [output as unknown as BillOutput] : [];
   }).at(-1);
   if (!bill) return text;
-  const question = /[^.!?।]*\?\s*$/.exec(text)?.[0] ?? "";
-  const total = `${bill.items.map((i) => `${i.quantity} ${i.name}`).join(", ")}: ${rupees(bill.total)}.`;
-  return [text.slice(0, text.length - question.length), total, question].map((s) => s.trim()).filter(Boolean).join(" ");
+  return spokenBill(text, { restaurant: bill.restaurant.name, items: bill.items, total: bill.total });
 }
 
 /** False once the cart has been edited, when the bill on screen can no longer be approved. */

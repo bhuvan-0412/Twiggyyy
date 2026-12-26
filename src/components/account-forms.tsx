@@ -5,6 +5,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { ALLERGENS, CITIES, DEFAULT_BUDGET, type Allergen, type City, type Diet } from "@/server/domain";
 import { api } from "./api";
 import { Connect } from "./connect";
+import { VoiceSettings } from "./voice-settings";
 import { AppHeader } from "./app-header";
 import { Food } from "./food";
 
@@ -104,7 +105,7 @@ export function ProfileForm({ profile }: { profile?: Profile }) {
         <button className="primary" disabled={busy}>{busy ? "Saving…" : profile ? "Save changes" : "Create account"}</button>
       </form>
   );
-  if (profile) return <ProfileShell city={profile.city}>{form}<Connect /></ProfileShell>;
+  if (profile) return <ProfileShell city={profile.city}>{form}<VoiceSettings /><Connect /></ProfileShell>;
   return (
     <Shell title="Create your account" intro={SAFETY}>
       {form}

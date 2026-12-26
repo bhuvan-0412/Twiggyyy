@@ -1,3 +1,4 @@
+import { isPlainYes } from "./approval";
 import type { Language } from "./language";
 
 // The sentences that ask for, or report, a commitment. They are written by code, so they are always true.
@@ -5,6 +6,13 @@ export const askToPlace: Record<Language, string> = {
   english: "Shall I place the order?",
   hinglish: "Order kar doon?",
   hindi: "ऑर्डर कर दूँ?",
+};
+
+/** When the AI stopped before it could explain the bill it had already made. */
+export const soFar: Record<Language, string> = {
+  english: "This is your cart so far. Check that it's what you wanted.",
+  hinglish: "Abhi aapke cart mein yeh hai. Ek baar check kar lijiye.",
+  hindi: "अभी आपके कार्ट में यह है। एक बार देख लीजिए।",
 };
 
 export const notAdded: Record<Language, string> = {
@@ -34,7 +42,7 @@ const NOTES = /^(?:I can't check for .+ before you order\.|Main .+ check nahi ka
 export const isOurNote = (text: string) => Object.values(askToPlace).includes(text) || NOTES.test(text);
 
 /** True if the text says food was added to the cart. */
-export const claimsToAdd = (text: string) => /\b(i|i've|i have|we|we've) (have )?(just )?added\b|\badd kar (di|diya|diye)\b|जोड़ (दिया|दी|दिए)/iu.test(text);
+export const claimsToAdd = (text: string) => /\b(i|i've|i have|we|we've) (have )?(just )?added\b|\band (have )?added\b|\badd kar (di|diya|diye)\b|जोड़ (दिया|दी|दिए)/iu.test(text);
 
 export const whichDish: Record<Language, string> = {
   english: "What would you like to eat?",
@@ -44,6 +52,11 @@ export const whichDish: Record<Language, string> = {
 
 /** True for a request for details that isn't put as a question, like "Please tell me which dish you want two of." */
 export const asksWithoutQuestion = (text: string) => !text.includes("?") && /\b(?:tell me|let me know|bata(?:o|iye|yein|en)|specify)\b.*\b(?:what|which|kya|kaun|kaunsa|kaunsi)\b|\b(?:kya|kaun|kaunsa|kaunsi)\b.*\bbata|(?:क्या|कौन).*बता/iu.test(text);
+
+const SHOW_BILL = /^\s*(?:(?:please\s+)?(?:show\s+(?:me\s+)?(?:the\s+|my\s+)?bill|review\s+(?:the\s+|my\s+)?order|check\s?out)|bill\s+dikha\s?(?:o|do|dijiye)|बिल दिखा(?:ओ|इए| दो))(?:\s+please)?[\s.!।]*$/iu;
+/** True for "order it", "place the order" or "show me the bill". After some other question from Genie, "order it" may be its answer. */
+export const wantsBill = (text: string, lastReply: string) =>
+  SHOW_BILL.test(text) || (isPlainYes(text) && /\border\b|\bplace\b|ऑर्डर/iu.test(text) && (!lastReply.includes("?") || asksToPlace(lastReply)));
 
 /** True if the text already ends by asking to place the order. */
 export const asksToPlace = (text: string) => /(\bplace\b|\bkar (doon|dun|du|dein|de)\b|कर दूँ)[^.!?।]*\?\s*$/iu.test(text);

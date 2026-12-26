@@ -15,7 +15,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { APICallError, wrapLanguageModel, type LanguageModel } from "ai";
 import { loadChat, runTurn } from "@/server/agent/genie";
-import { genieModel } from "@/server/agent/model";
+import { genieModel, UnfinishedAnswerError, wholeAnswer } from "@/server/agent/model";
 import { createEvalUser } from "@/server/auth";
 import { viewCart } from "@/server/cart";
 import { createLocalDb, type Db } from "@/server/db";
@@ -27,6 +27,9 @@ import { askedAgain, score, showsBill, turnsOf, type Case, type Turn } from "./s
 const MAX_WAIT_SECONDS = 120;
 // Longer than the app allows, because waiting for a rate limit happens inside this time.
 const REPLY_LIMIT_MS = 300_000;
+// The app would switch to a backup model here. Only one model is measured, so ask it again. The time still counts as latency.
+const SILENCE_MS = 45_000;
+const MAX_SILENCES = 3;
 const { values: options } = parseArgs({ options: { limit: { type: "string" }, ids: { type: "string" }, report: { type: "boolean" } } });
 try { process.loadEnvFile(".env"); } catch { /* No .env file: use the environment as it is. */ }
 
@@ -49,11 +52,15 @@ let quotaMessage = "";
 const model = wrapLanguageModel({
   model: base as Parameters<typeof wrapLanguageModel>[0]["model"],
   middleware: {
-    wrapStream: async ({ doStream }) => {
-      for (;;) {
+    wrapStream: async ({ params }) => {
+      for (let silences = 0; ;) {
         try {
-          return await doStream();
+          return await wholeAnswer(base as Parameters<typeof wholeAnswer>[0], params, SILENCE_MS);
         } catch (error) {
+          if (error instanceof UnfinishedAnswerError && ++silences < MAX_SILENCES) {
+            console.log(`(${error.message} Asking again.)`);
+            continue;
+          }
           if (!APICallError.isInstance(error) || error.statusCode !== 429) throw error;
           // Groq sends a header. Gemini puts the wait, and which limit was hit, in the body.
           const body = error.responseBody ?? "";
